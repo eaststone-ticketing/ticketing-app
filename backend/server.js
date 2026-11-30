@@ -15,7 +15,11 @@ import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { r2 } from "./R2Client.js";
 import getTypes from "./Helpers/getTypes.js";
-import hasType from "./Helpers/hasType.js";
+import {
+  hasTypeId,
+  normalizeArendeTypToIds,
+  tokenToTypeId,
+} from "./Helpers/arendeTypIds.js";
 
 const API_URL = process.env.API_URL || "http://localhost:3000";
 
@@ -217,8 +221,7 @@ await db.exec(`
 await db.exec(`CREATE TABLE IF NOT EXISTS bilder (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     arendeID INTEGER,
-    key TEXT,
-    attr TEXT
+    key TEXT
 )`)
 
 await db.exec(`
@@ -293,7 +296,8 @@ app.post("/kyrkogardar", authenticateToken,  async (req, res) => {
 
 
 app.post("/arenden", authenticateToken, async (req, res) => {
-    const {datum, arendeTyp, avlidenNamn, fodelseDatum, dodsDatum, fakturaTillDodsbo, bestallare, adress, ort, postnummer, tel, email, kyrkogard, kvarter, gravnummer, modell, material, symboler, beteckning, framsida, kanter, sockelBearbetning, typsnitt, forsankt, farg, dekor, platsForFlerNamn, minnesord, pris, tillbehor, sockel, staende, GRO, status, gravrattsinnehavare, ursprung, nuvarandeText, signerad, fakturerad, artiklar, godkannanden, ansokan, attr}  = req.body;
+    const {datum, arendeTyp: arendeTypRaw, avlidenNamn, fodelseDatum, dodsDatum, fakturaTillDodsbo, bestallare, adress, ort, postnummer, tel, email, kyrkogard, kvarter, gravnummer, modell, material, symboler, beteckning, framsida, kanter, sockelBearbetning, typsnitt, forsankt, farg, dekor, platsForFlerNamn, minnesord, pris, tillbehor, sockel, staende, GRO, status, gravrattsinnehavare, ursprung, nuvarandeText, signerad, fakturerad, artiklar, godkannanden, ansokan, attr}  = req.body;
+    const arendeTyp = normalizeArendeTypToIds(arendeTypRaw);
     const artiklarObj = artiklar && typeof artiklar === "object" ? artiklar : {};
     const godkannandenArr = Array.isArray(godkannanden) ? godkannanden : [];
     const ansokanArr = Array.isArray(ansokan) ? ansokan : [];
@@ -784,6 +788,9 @@ app.put("/arenden/:id", authenticateToken, async (req, res) => {
   const fields = { ...req.body };
 
   try {
+    if (Object.prototype.hasOwnProperty.call(fields, "arendeTyp")) {
+      fields.arendeTyp = normalizeArendeTypToIds(fields.arendeTyp);
+    }
     if (Object.prototype.hasOwnProperty.call(fields, "artiklar")) {
       fields.artiklar = stringifyJsonField(fields.artiklar, true);
     }
@@ -1010,14 +1017,15 @@ app.get("/arendepdf/:arendeId", authenticateToken, async (req, res) => {
       return res.status(404).json({ error: "Ärende not found" });
     }
 
-    // Optional override: fill as if this ticket were "Ny sten" (does not change DB)
-    const effectiveTyp = req.query.asType === "Ny sten" ? "Ny sten" : arende.arendeTyp;
-    const arendeTypes = getTypes(arende.arendeTyp);
-    const hasNyinskription = arendeTypes.some(type => type === "Nyinskription");
-    const hasStabilisering = arendeTypes.some(type => type === "Stabilisering");
-    const hasRengöring = arendeTypes.some(type => type === "Rengöring");
-    const hasInspektering = arendeTypes.some(type => type === "Inspektering");
-    const hasOmmålning = arendeTypes.some(type => type === "Ommålning");
+    // Optional override: fill as if this ticket were ny-sten (does not change DB)
+    const asTypeRaw = req.query.asType
+    const effectiveIsNySten =
+      asTypeRaw != null && String(asTypeRaw) !== ''
+        ? tokenToTypeId(asTypeRaw) === 'ny-sten'
+        : hasTypeId(arende.arendeTyp, 'ny-sten')
+    const hasNyinskription = hasTypeId(arende.arendeTyp, 'nyinskription')
+    const hasStabilisering = hasTypeId(arende.arendeTyp, 'stabilisering')
+    const hasRengöring = hasTypeId(arende.arendeTyp, 'rengoring')
 
     let formName;
   
@@ -1035,10 +1043,10 @@ app.get("/arendepdf/:arendeId", authenticateToken, async (req, res) => {
       "Strandkyrkogården",
       "Järva begravningsplats"
     ];
-    if (effectiveTyp === "Ny sten" && !kyrkogardar_stockholm.includes(arende.kyrkogard) && arende.kyrkogard !== "AAA") {
+    if (effectiveIsNySten && !kyrkogardar_stockholm.includes(arende.kyrkogard) && arende.kyrkogard !== "AAA") {
       formName = "form.pdf"
       console.log(arende.kyrkogard);
-    } else if (kyrkogardar_stockholm.includes(arende.kyrkogard) && effectiveTyp === "Ny sten"){
+    } else if (kyrkogardar_stockholm.includes(arende.kyrkogard) && effectiveIsNySten){
       formName = "form_sthlm_new1.pdf"  
       console.log(arende.kyrkogard);
     } 
@@ -1084,7 +1092,7 @@ app.get("/arendepdf/:arendeId", authenticateToken, async (req, res) => {
     const form = pdfDoc.getForm();
     console.log("PDF FIELDS:", form.getFields().map(f => f.getName()));
 
-    if (effectiveTyp === "Ny sten"){
+    if (effectiveIsNySten){
     // Fill in the form fields
     form.getTextField("Avlidnes_Namn").setText(arende.avlidenNamn || "");
     form.getTextField("Bestallarens_Namn").setText(arende.bestallare || "");
@@ -1168,7 +1176,9 @@ app.get("/arendepdf/:arendeId", authenticateToken, async (req, res) => {
       if (hasNyinskription) form.getCheckBox("Check Box18").check();
       if (hasRengöring) form.getCheckBox("Check Box5").check();
       if (hasStabilisering) form.getCheckBox("Check Box6").check();
-      if (arende.arendeTyp === "Förgyllning") form.getCheckBox("Check Box7").check();
+      if (hasTypeId(arende.arendeTyp, 'forgyllning') || getTypes(arende.arendeTyp).includes('Förgyllning')) {
+        form.getCheckBox("Check Box7").check();
+      }
 
       if (arende.forsankt === "Försänkt") form.getCheckBox("Check Box23").check();
       if (arende.forsankt === "Förhöjd") form.getCheckBox("Check Box24").check();
@@ -1229,7 +1239,7 @@ app.get("/alter-table", async (req, res) => {
     let skipped = false;
 
     try {
-      await db.exec(`ALTER TABLE bilder ADD COLUMN attr TEXT;`);
+      await db.exec(`ALTER TABLE arenden ADD COLUMN attr TEXT;`);
       added = true;
     } catch (err) {
       if (String(err.message).includes("duplicate column")) {
