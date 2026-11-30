@@ -2,20 +2,32 @@ import deriveStatus, {
   hasGodkannande,
   hasPendingAnsokan,
 } from './deriveStatus.js'
-import hasType from './hasType.js'
+import { resolveTracks } from './arendeTypeOptions.js'
+import { DEFAULT_ARENDE_TYPER, PARTY_LABELS } from './arendeTyperDefaults.js'
 
 const TERMINAL_STATUSES = new Set(['Stängt', 'raderad', 'LEGACY'])
 
-export function requiresApprovalTrack(arendeTyp) {
-  return (
-    hasType(arendeTyp, 'Ny sten') || hasType(arendeTyp, 'Nyinskription')
-  )
+export function requiresApprovalTrack(
+  arendeTyp,
+  catalog = DEFAULT_ARENDE_TYPER
+) {
+  return resolveTracks(arendeTyp, catalog).length > 0
+}
+
+export function getRequiredParties(
+  arendeTyp,
+  catalog = DEFAULT_ARENDE_TYPER
+) {
+  return resolveTracks(arendeTyp, catalog)
 }
 
 /** Initial status + empty approval JSON for a new/restored ärende. */
-export function initialApprovalState(arendeTyp) {
+export function initialApprovalState(
+  arendeTyp,
+  catalog = DEFAULT_ARENDE_TYPER
+) {
   return {
-    status: requiresApprovalTrack(arendeTyp) ? 'Nytt' : 'Redo',
+    status: requiresApprovalTrack(arendeTyp, catalog) ? 'Nytt' : 'Redo',
     godkannanden: [],
     ansokan: [],
   }
@@ -29,14 +41,22 @@ function asList(value) {
   return Array.isArray(value) ? value : []
 }
 
-function withDerivedStatus(arende, godkannanden, ansokan) {
-  const derived = deriveStatus({ godkannanden, ansokan })
+function withDerivedStatus(arende, godkannanden, ansokan, requiredParties) {
+  const derived = deriveStatus({ godkannanden, ansokan }, requiredParties)
   const status = TERMINAL_STATUSES.has(arende.status) ? arende.status : derived
   return { godkannanden, ansokan, status }
 }
 
-/** Toggle kund/kyrkogård approval; clears that party's pending ansökan when approving. */
-export function applyToggleGodkannande(arende, godkannare) {
+function partiesFor(arende, catalog) {
+  return getRequiredParties(arende?.arendeTyp, catalog)
+}
+
+/** Toggle kund/kyrkogård (or other) approval; clears that party's pending ansökan when approving. */
+export function applyToggleGodkannande(
+  arende,
+  godkannare,
+  catalog = DEFAULT_ARENDE_TYPER
+) {
   let godkannanden = asList(arende.godkannanden)
   let ansokan = asList(arende.ansokan)
 
@@ -50,11 +70,20 @@ export function applyToggleGodkannande(arende, godkannare) {
     ansokan = ansokan.filter((a) => a.till !== godkannare)
   }
 
-  return withDerivedStatus(arende, godkannanden, ansokan)
+  return withDerivedStatus(
+    arende,
+    godkannanden,
+    ansokan,
+    partiesFor(arende, catalog)
+  )
 }
 
 /** Record that skiss (kund) or ansökan (kyrkogård) was sent. */
-export function applyRecordAnsokan(arende, till) {
+export function applyRecordAnsokan(
+  arende,
+  till,
+  catalog = DEFAULT_ARENDE_TYPER
+) {
   const godkannanden = asList(arende.godkannanden)
   let ansokan = asList(arende.ansokan)
 
@@ -69,7 +98,12 @@ export function applyRecordAnsokan(arende, till) {
     ]
   }
 
-  return withDerivedStatus(arende, godkannanden, ansokan)
+  return withDerivedStatus(
+    arende,
+    godkannanden,
+    ansokan,
+    partiesFor(arende, catalog)
+  )
 }
 
 export function isGodkannandeChecked(arende, godkannare) {
@@ -85,4 +119,14 @@ export function canSendAnsokan(arende, till) {
     !hasGodkannande(arende?.godkannanden, till) &&
     !hasPendingAnsokan(arende?.ansokan, till)
   )
+}
+
+export function partyLabel(party) {
+  return PARTY_LABELS[party] || party
+}
+
+export function ansokanButtonLabel(party) {
+  if (party === 'kund') return 'Skickat skiss →→'
+  if (party === 'kyrkogård') return 'Skickat ansökan →→'
+  return `Skickat till ${partyLabel(party)} →→`
 }

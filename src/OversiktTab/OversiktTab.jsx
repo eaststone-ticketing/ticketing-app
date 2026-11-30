@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react'
 import { GoDotFill } from "react-icons/go";
 import { IoMdArrowDropright, IoMdArrowDropdown } from "react-icons/io";
-import { getKommentarer, updateKommentar, getTraces, downloadBackup } from '../api.js'
+import { getKommentarer, updateKommentar, getTraces, downloadBackup, updateArende } from '../api.js'
 import { Stenpedia } from './Stenpedia/Stenpedia.jsx'
 import EventLogTimeline from './EventLogTimeline.jsx'
-import Tidslinje from './Tidslinje.jsx'
+import Tidslinje from './Tidslinje/Tidslinje.jsx'
 import SaknadInformation from './SaknadInformation.jsx'
+import DeadlineFeed from './DeadlineFeed.jsx'
 import linkToArende from '../Helpers/linkToArende.js'
 import { logout } from '../Helpers/auth.js'
+import { normalizeArendeTypToIds } from '../Helpers/arendeTypeOptions.js'
 import './OversiktTab.css'
 
 function Greeting({ userName }) {
@@ -94,18 +96,42 @@ export default function OversiktTab({ setActiveTab, setActiveArende, arenden }) 
           {label}
         </button>
       ))}
-      {user?.userName?.toLowerCase() === "felix" && <button
-        className="oversikt-backup-button"
-        onClick={async () => {
-          try {
-            await downloadBackup();
-          } catch (err) {
-            window.alert("Kunde inte ladda ner backup. Se konsolen för detaljer.");
-          }
-        }}
-      >
-        Ladda ner backup
-      </button>}
+      {user?.userName?.toLowerCase() === "felix" && <>
+        <button
+          className="oversikt-migrate-button"
+          onClick={async () => {
+            if (!window.confirm("Migrera alla ärendetyper från namn till id:n?")) return
+            try {
+              let updated = 0
+              for (const arende of arenden) {
+                const next = normalizeArendeTypToIds(arende.arendeTyp)
+                const prev = arende.arendeTyp == null ? '' : String(arende.arendeTyp)
+                if (next === prev) continue
+                await updateArende(arende.id, { arendeTyp: next })
+                updated += 1
+              }
+              window.alert(`Migrerade ${updated} av ${arenden.length} ärenden.`)
+            } catch (err) {
+              console.error(err)
+              window.alert("Migreringen misslyckades. Se konsolen för detaljer.")
+            }
+          }}
+        >
+          Migrate
+        </button>
+        <button
+          className="oversikt-backup-button"
+          onClick={async () => {
+            try {
+              await downloadBackup();
+            } catch (err) {
+              window.alert("Kunde inte ladda ner backup. Se konsolen för detaljer.");
+            }
+          }}
+        >
+          Ladda ner backup
+        </button>
+      </>}
       <button
         className="oversikt-logout-button"
         onClick={() => logout()}
@@ -116,19 +142,26 @@ export default function OversiktTab({ setActiveTab, setActiveArende, arenden }) 
 
     <div className="oversikt-content">
       {oversiktViewState === "oversikt" && <div className="oversikt-columns">
-        <div className="handelselogg-container">
-          <h3>Händelselogg</h3>
-          {traces.length > 0 ? <div className="handelselogg">
-            {traces.sort((a, b) => b.id - a.id).slice(0, traceAmount).map((trace) => {
-              const arende = arenden.find((arende) => arende.id === trace.arendeID);
-              return <div key={trace.id}>
-                <strong onClick={() => linkToArende(setActiveTab, setActiveArende, arende)} className="trace-arende">
-                  #{trace.arendeID ?? ""} {arende?.avlidenNamn}
-                </strong>: {trace.body}
-              </div>
-            })}
-            <button onClick={() => setTraceAmount(traceAmount + 50)}>Ladda fler</button>
-          </div> : <p>Inga händelser kunde hittas</p>}
+        <div className="handelselogg-column">
+          <div className="handelselogg-container">
+            <h3>Händelselogg</h3>
+            {traces.length > 0 ? <div className="handelselogg">
+              {traces.sort((a, b) => b.id - a.id).slice(0, traceAmount).map((trace) => {
+                const arende = arenden.find((arende) => arende.id === trace.arendeID);
+                return <div key={trace.id}>
+                  <strong onClick={() => linkToArende(setActiveTab, setActiveArende, arende)} className="trace-arende">
+                    #{trace.arendeID ?? ""} {arende?.avlidenNamn}
+                  </strong>: {trace.body}
+                </div>
+              })}
+              <button onClick={() => setTraceAmount(traceAmount + 50)}>Ladda fler</button>
+            </div> : <p>Inga händelser kunde hittas</p>}
+          </div>
+          <DeadlineFeed
+            arenden={arenden}
+            setActiveTab={setActiveTab}
+            setActiveArende={setActiveArende}
+          />
         </div>
 
         <div className="feed-container">
@@ -158,7 +191,13 @@ export default function OversiktTab({ setActiveTab, setActiveArende, arenden }) 
         </div>
       </div>}
 
-      {oversiktViewState === "tidslinje" && <Tidslinje arenden={arenden} />}
+      {oversiktViewState === "tidslinje" && (
+        <Tidslinje
+          arenden={arenden}
+          setActiveTab={setActiveTab}
+          setActiveArende={setActiveArende}
+        />
+      )}
       {oversiktViewState === "data" && <EventLogTimeline />}
       {oversiktViewState === "saknad" && <SaknadInformation arenden={arenden} setActiveTab={setActiveTab} setActiveArende={setActiveArende} />}
       {oversiktViewState === "stenpedia" && <Stenpedia setOversiktViewState={(v) => setOversiktViewState(v ?? "oversikt")} />}

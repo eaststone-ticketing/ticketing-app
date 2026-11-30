@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { getKyrkogardar, updateArende } from '../../../api.js'
+import { useArendeTyper } from '../../../Helpers/ArendeTyperContext.jsx'
+import { formatArendeTypLabel } from '../../../Helpers/arendeTypeOptions.js'
 import './Infobox.css'
 
 export function InfoboxForm({activeArende, setActiveArende, setEdit, fields}){
-    
+    const { arendeTyper } = useArendeTyper()
     const [kyrkogardar, setKyrkogardar] = useState([]);
     
     useEffect(() => {
@@ -49,7 +51,9 @@ export function InfoboxForm({activeArende, setActiveArende, setEdit, fields}){
                 {kyrkogardar.map((k) => <option value = {k.namn}>{k.namn}</option>)}
                 </select>}
 
-            {type === "typ" && <strong>{formData?.[key]}</strong>}
+            {type === "typ" && (
+              <strong>{formatArendeTypLabel(formData?.[key], arendeTyper)}</strong>
+            )}
             
             {type === "text" && <label className = 'infobox-content'>
                 <strong>{label && `${label}:`} </strong>

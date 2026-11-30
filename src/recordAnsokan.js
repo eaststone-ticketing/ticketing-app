@@ -1,9 +1,15 @@
 import { updateArende } from './api.js'
 import laggTillTrace from './laggTillTrace.jsx'
 import { applyRecordAnsokan } from './Helpers/approvalFields.js'
+import { DEFAULT_ARENDE_TYPER } from './Helpers/arendeTyperDefaults.js'
 
-export default async function recordAnsokan(till, arende, setArenden) {
-  const patch = applyRecordAnsokan(arende, till)
+export default async function recordAnsokan(
+  till,
+  arende,
+  setArenden,
+  arendeTyper = DEFAULT_ARENDE_TYPER
+) {
+  const patch = applyRecordAnsokan(arende, till, arendeTyper)
   if (
     patch.status === arende.status &&
     JSON.stringify(patch.ansokan) === JSON.stringify(arende.ansokan ?? [])

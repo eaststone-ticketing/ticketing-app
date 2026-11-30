@@ -1,3 +1,5 @@
+import { useArendeTyper } from '../../Helpers/ArendeTyperContext.jsx'
+
 // Every free-text attribute of an ärende that can be searched in "Avancerad sökning".
 const AVANCERAD_SOKNING_FIELDS = [
   ["Adress", "adress"],
@@ -37,6 +39,9 @@ export default function ArendeTabSearchMenu({
   setSkapaArende,
   setFilter,
 }) {
+  const { arendeTyper } = useArendeTyper()
+  const typeOptions = arendeTyper
+
   function updateSearch(patch) {
     setSearch((prev) => ({ ...prev, ...patch }));
   }
@@ -57,36 +62,9 @@ export default function ArendeTabSearchMenu({
           <option value = "">
             Välj typ av ärende
           </option>
-          <option>
-            Ny sten
-          </option>
-          <option>
-            Nyinskription
-          </option>
-          <option>
-            Stabilisering
-          </option>
-          <option>
-            Rengöring
-          </option>
-          <option>
-            Inspektion
-          </option>
-          <option>
-            Ommålning
-          </option>
-          <option>
-            Omslipning
-          </option>
-          <option>
-            Övrigt
-          </option>
-          <option>
-            Högalid
-          </option>
-          <option>
-            Lilla Dalen
-          </option>
+          {typeOptions.map((type) => (
+            <option key={type.id} value={type.id}>{type.name}</option>
+          ))}
         </select>
         <select value={search.ursprungToSearch} onChange = {(e) => updateSearch({ ursprungToSearch: e.target.value })}>
           <option value = "">Välj ursprung</option>

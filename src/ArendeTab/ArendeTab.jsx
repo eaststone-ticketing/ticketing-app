@@ -11,6 +11,7 @@ import recordAnsokan from '../recordAnsokan.js'
 import {ArendeDetailViewMain} from './ArendeDetailViews/ArendeDetailViewMain.jsx'
 import matchesTypeSearch from '../Helpers/matchesTypeSearch.js'
 import { initialApprovalState } from '../Helpers/approvalFields.js'
+import { useArendeTyper } from '../Helpers/ArendeTyperContext.jsx'
 
 import '../App.css'
 
@@ -41,6 +42,7 @@ export default function ArendeTab({arenden, setArenden, kyrkogardar, kunder, set
   const [listMode, setListMode] = useState(false);
   const [skapareByArendeId, setSkapareByArendeId] = useState({});
   const loggedInUserName = JSON.parse(localStorage.getItem("user"))?.userName ?? "";
+  const { arendeTyper } = useArendeTyper();
 
   useEffect(() => {
   async function loadArenden() {
@@ -82,7 +84,7 @@ export default function ArendeTab({arenden, setArenden, kyrkogardar, kunder, set
       if (arende.status === "raderad"){
         const data = {
           ...arende,
-          ...initialApprovalState(arende.arendeTyp),
+          ...initialApprovalState(arende.arendeTyp, arendeTyper),
           deleted_at: null,
         }
         await updateArende(arende.id, data)
@@ -223,7 +225,7 @@ export default function ArendeTab({arenden, setArenden, kyrkogardar, kunder, set
                 setActiveArende={setActiveArende}
                 kyrkogardar={kyrkogardar}
                 setArenden={setArenden}
-                onRecordAnsokan={(till, arende) => recordAnsokan(till, arende, setArenden)}
+                onRecordAnsokan={(till, arende) => recordAnsokan(till, arende, setArenden, arendeTyper)}
                 handleDeleteButton={handleDeleteButton}
               />
             )

@@ -708,6 +708,21 @@
   justify-content: center;
 }
 
+.arende-card-actions-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.arende-card-deadline {
+  margin: 4px 0;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
 /* Compact status action buttons on ärende cards (Skickat skiss,
    Skickat ansökan, Arbete utfört) */
 .send-button{

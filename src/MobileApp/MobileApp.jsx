@@ -3,23 +3,12 @@ import {useEffect, useState} from 'react'
 import MobileDetailView from './MobileDetailView.jsx'
 import { IoPersonOutline } from "react-icons/io5";
 import './MobileApp.css'
-import { ticketColorStyle, typeColor } from '../Helpers/ticketColors.js'
+import { ticketColorStyle } from '../Helpers/ticketColors.js'
 import { logout } from '../Helpers/auth.js'
 import matchesTypeSearch from '../Helpers/matchesTypeSearch.js'
 import getTypes from '../Helpers/getTypes.js'
-
-const ARENDE_TYP_OPTIONS = [
-  "Ny sten",
-  "Nyinskription",
-  "Stabilisering",
-  "Rengöring",
-  "Inspektion",
-  "Ommålning",
-  "Omslipning",
-  "Övrigt",
-  "Högalid",
-  "Lilla Dalen",
-];
+import { useArendeTyper } from '../Helpers/ArendeTyperContext.jsx'
+import { getTypeById, resolveTypeToken } from '../Helpers/arendeTypeOptions.js'
 
 const STATUS_FILTER_OPTIONS = [
   { value: "", label: "Alla statusar" },
@@ -79,6 +68,8 @@ function sortResults(result, mode) {
     const [arenden, setArenden] = useState([])
     const [arendeLimit, setArendeLimit] = useState(50)
     const [mode, setMode] = useState("default")
+    const { arendeTyper, typeColorMap } = useArendeTyper()
+    const typeOptions = arendeTyper
 
     const arendenSorted = sortResults(arenden, mode)
     const userName = user?.user?.name
@@ -142,8 +133,8 @@ function sortResults(result, mode) {
                 onChange = {(e) => setTypeToSearch(e.target.value)}
               >
                 <option value = "">Välj typ av ärende</option>
-                {ARENDE_TYP_OPTIONS.map(type => (
-                  <option key = {type} value = {type}>{type}</option>
+                {typeOptions.map(type => (
+                  <option key = {type.id} value = {type.id}>{type.name}</option>
                 ))}
               </select>
           </div>
@@ -178,7 +169,7 @@ function sortResults(result, mode) {
           return matchName && matchKyrkogard && matchType && matchStatus && arende.status !== "LEGACY" && arende.status !== "raderad";
         }).slice(0,arendeLimit).map((arende) =>
             <div key={arende.id} className= "arende-card-ny-mobile"
-              style={ticketColorStyle(arende.status, arende.arendeTyp)}
+              style={ticketColorStyle(arende.status, arende.arendeTyp, typeColorMap)}
               onClick={() => setActiveArende(arende)}>
               <div>
               <h3 className = "truncate">{arende.avlidenNamn}: {arende.status}</h3>
@@ -187,9 +178,11 @@ function sortResults(result, mode) {
                   <p
                     className = "arende-typ-tag"
                     key = {type}
-                    style = {{ backgroundColor: typeColor[type]?.[0] || "transparent" }}
+                    style = {{ backgroundColor: typeColorMap[type]?.[0] || "transparent" }}
                   >
-                    {type}
+                    {getTypeById(type, arendeTyper)?.name
+                      || resolveTypeToken(type, arendeTyper)?.name
+                      || type}
                   </p>
                 ))}
               </div>

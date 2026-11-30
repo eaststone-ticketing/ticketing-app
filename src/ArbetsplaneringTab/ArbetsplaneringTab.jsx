@@ -1,13 +1,20 @@
 import {getUsers} from '../api.js'
 import {useState, useEffect} from 'react'
 import './ArbetsplaneringTab.css'
-import { statusColor, typeColor, ticketColorStyle } from '../Helpers/ticketColors.js'
+import { statusColor, ticketColorStyle } from '../Helpers/ticketColors.js'
+import { useArendeTyper } from '../Helpers/ArendeTyperContext.jsx'
+import {
+  formatArendeTypLabel,
+  hasTypeId,
+} from '../Helpers/arendeTypeOptions.js'
+import matchesTypeSearch from '../Helpers/matchesTypeSearch.js'
 
 /* Defined at module level so re-renders of the tab don't remount the cards.
    The dragged id travels in the drag event's dataTransfer instead of React
    state — updating state during dragstart re-renders mid-drag and makes the
    browser cancel the drag (the "have to drag twice" bug). */
 function ArendeCard({ arende, assignedBy, showCompletedButton, onComplete }) {
+    const { arendeTyper, typeColorMap } = useArendeTyper()
     return (
         <div
             className = "arbetsplanering-arende-card"
@@ -16,14 +23,14 @@ function ArendeCard({ arende, assignedBy, showCompletedButton, onComplete }) {
                 event.dataTransfer.setData("text/plain", String(arende.id))
                 event.dataTransfer.effectAllowed = "move"
             }}
-            style={ticketColorStyle(arende.status, arende.arendeTyp)}
+            style={ticketColorStyle(arende.status, arende.arendeTyp, typeColorMap)}
         >
             <div className = "arbetsplanering-card-streak status" />
             <div className = "arbetsplanering-card-streak type" />
             <div className = "arbetsplanering-card-content">
                 <p className = "arbetsplanering-arende-title">#{arende.id} {arende.avlidenNamn}</p>
                 <p className = "arbetsplanering-arende-status">{arende.status}</p>
-                <p className = "arbetsplanering-arende-status">{arende.arendeTyp ?? "Okänd typ"}</p>
+                <p className = "arbetsplanering-arende-status">{formatArendeTypLabel(arende.arendeTyp, arendeTyper) || "Okänd typ"}</p>
                 {assignedBy && <p className = "arbetsplanering-assigned-by">Tilldelad av: {assignedBy}</p>}
                 {showCompletedButton && (
                     <button
@@ -56,6 +63,7 @@ export default function ArbetsplaneringTab({ arenden = [] }){
     const [avlidenSearch, setAvlidenSearch] = useState("")
     const [completedArendeIds, setCompletedArendeIds] = useState(new Set())
     const loggedInUserName = JSON.parse(localStorage.getItem("user"))?.userName ?? ""
+    const { arendeTyper } = useArendeTyper()
 
     useEffect(() => {
         async function loadUsers(){
@@ -81,11 +89,11 @@ export default function ArbetsplaneringTab({ arenden = [] }){
 
     const unassignedActiveArenden = visibleArenden
         .filter((arende) => !assignedArendeIds.has(arende.id))
-        .filter((arende) => typeFilter === "" || arende.arendeTyp === typeFilter)
+        .filter((arende) => typeFilter === "" || matchesTypeSearch(arende.arendeTyp, typeFilter) || hasTypeId(arende.arendeTyp, typeFilter))
         .filter((arende) => statusFilter === "" || arende.status === statusFilter)
         .filter((arende) => (arende.avlidenNamn ?? "").toLowerCase().includes(avlidenSearch.toLowerCase()))
 
-    const allArendeTyper = Object.keys(typeColor)
+    const allArendeTyper = arendeTyper
     const allStatuses = Object.keys(statusColor).filter((status) => status !== "Stängt" && status !== "LEGACY" && status !== "raderad")
 
     function handleDropOnUser(event, userId) {
@@ -151,8 +159,8 @@ export default function ArbetsplaneringTab({ arenden = [] }){
                 >
                     <option value = "">Alla ärendetyper</option>
                     {allArendeTyper.map((typ) => (
-                        <option key = {typ} value = {typ}>
-                            {typ}
+                        <option key = {typ.id} value = {typ.id}>
+                            {typ.name}
                         </option>
                     ))}
                 </select>

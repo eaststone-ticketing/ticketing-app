@@ -8,20 +8,30 @@ import { BsTelephone } from "react-icons/bs";
 import ArendeCardButtons from '../ArendeCardButtons.jsx'
 import handleStatusChange from '../handleStatusChange.js'
 import { updateArende } from "../api.js";
-import { ticketColorStyle, typeColor } from '../Helpers/ticketColors.js'
-import { isGodkannandeChecked } from '../Helpers/approvalFields.js'
+import { ticketColorStyle } from '../Helpers/ticketColors.js'
+import {
+  isGodkannandeChecked,
+  canSendAnsokan,
+  getRequiredParties,
+  partyLabel,
+} from '../Helpers/approvalFields.js'
 import getTypes from '../Helpers/getTypes.js'
 import hasType  from '../Helpers/hasType.js'
 import {
-  DEPENDENT_TYPES,
+  buildDependentTypesMap,
   canCombineTypes,
   getAvailableTypesToAdd,
+  getTypeById,
+  resolveTypeToken,
 } from '../Helpers/arendeTypeOptions.js'
 import { withSyncedSmajobbArtiklar } from '../Helpers/artiklarHelpers.js'
 import { usePriceConfig } from '../Helpers/PriceConfigContext.jsx'
+import { useArendeTyper } from '../Helpers/ArendeTyperContext.jsx'
 import addFinishComment from './addFinishComment.js'
 import laggTillTrace from '../laggTillTrace.jsx'
 import archiveLinkedStones from '../Helpers/archiveLinkedStones.js'
+import toggleHamtad, { isHamtad } from '../Helpers/toggleHamtad.js'
+import { attrWithoutDeadline } from '../Helpers/setDeadline.js'
 
 const EMPTY_JOBB_FORM = {
   utforare: "",
@@ -52,10 +62,10 @@ async function handleFakturerad(arende, setArenden) {
   await updateArende(arende.id, updatedArende);
 }
 
-async function handleAddType(arende, setArenden, typeToAdd, priceConfig) {
+async function handleAddType(arende, setArenden, typeToAdd, priceConfig, dependentMap) {
   const types = getTypes(arende.arendeTyp);
   if (!typeToAdd || types.includes(typeToAdd)) return;
-  const requiredType = DEPENDENT_TYPES[typeToAdd];
+  const requiredType = dependentMap[typeToAdd];
   if (requiredType && !types.includes(requiredType)) return;
   const updatedArende = withSyncedSmajobbArtiklar(
     {
@@ -70,13 +80,13 @@ async function handleAddType(arende, setArenden, typeToAdd, priceConfig) {
   await updateArende(arende.id, updatedArende);
 }
 
-async function handleRemoveType(arende, setArenden, typeToRemove, priceConfig) {
+async function handleRemoveType(arende, setArenden, typeToRemove, priceConfig, dependentMap) {
   const types = getTypes(arende.arendeTyp);
   if (types.length <= 1) return;
   // Dependent types must not be left as the only remaining type.
   if (
-    Object.values(DEPENDENT_TYPES).includes(typeToRemove) &&
-    types.some(type => DEPENDENT_TYPES[type] === typeToRemove)
+    Object.values(dependentMap).includes(typeToRemove) &&
+    types.some(type => dependentMap[type] === typeToRemove)
   ) {
     window.alert(`Ta bort beroende typer (t.ex. Omslipning) innan du tar bort ${typeToRemove}.`);
     return;
@@ -107,11 +117,29 @@ export default function ArendeCard({
   const [jobbFormType, setJobbFormType] = useState(null);
   const [jobbForm, setJobbForm] = useState(EMPTY_JOBB_FORM);
   const { priceConfig } = usePriceConfig();
+  const { arendeTyper, typeColorMap } = useArendeTyper();
+  const dependentMap = buildDependentTypesMap(arendeTyper);
 
   const currentTypes = getTypes(arende.arendeTyp);
   const ursprungLogo = URSPRUNG_LOGOS[arende.ursprung];
-  const canCombine = canCombineTypes(currentTypes);
-  const availableTypes = getAvailableTypesToAdd(currentTypes);
+  const canCombine = canCombineTypes(currentTypes, arendeTyper);
+  const availableTypes = getAvailableTypesToAdd(currentTypes, arendeTyper);
+  const requiredParties = getRequiredParties(arende.arendeTyp, arendeTyper);
+  const onApprovalTrack = requiredParties.length > 0;
+  const showSignerad = requiredParties.includes('kyrkogård');
+  const showHamtad = hasType(arende.arendeTyp, 'nyinskription');
+  const hasActionButtons =
+    onApprovalTrack &&
+    requiredParties.some((party) => canSendAnsokan(arende, party));
+  const deadlineLabel = arende.attr?.deadline
+    ? `Deadline: ${arende.attr.deadline}`
+    : null;
+
+  function labelFor(typeId) {
+    return getTypeById(typeId, arendeTyper)?.name
+      || resolveTypeToken(typeId, arendeTyper)?.name
+      || typeId;
+  }
 
   function openJobbForm(type) {
     setJobbFormType(type);
@@ -131,8 +159,8 @@ export default function ArendeCard({
     const types = getTypes(arendeSnapshot.arendeTyp);
 
     if (
-      Object.values(DEPENDENT_TYPES).includes(finishedType) &&
-      types.some(type => DEPENDENT_TYPES[type] === finishedType)
+      Object.values(dependentMap).includes(finishedType) &&
+      types.some(type => dependentMap[type] === finishedType)
     ) {
       window.alert(`Ta bort eller slutför beroende typer (t.ex. Omslipning) innan du slutför ${finishedType}.`);
       return;
@@ -149,7 +177,11 @@ export default function ArendeCard({
             },
             priceConfig
           )
-        : { ...arendeSnapshot, status: "Stängt" };
+        : {
+            ...arendeSnapshot,
+            status: "Stängt",
+            attr: attrWithoutDeadline(arendeSnapshot.attr),
+          };
 
     setArenden(prev =>
       prev.map(a => (a.id === arendeSnapshot.id ? updatedArende : a))
@@ -190,7 +222,7 @@ export default function ArendeCard({
 
   return (
     <div className= "arende-card-ny"
-      style={ticketColorStyle(arende.status, arende.arendeTyp)}>
+      style={ticketColorStyle(arende.status, arende.arendeTyp, typeColorMap)}>
       <div>
       <div className = "arende-card-header-and-button">
       <h3 className = "truncate" onClick={() => {setActiveArende(arende); setShowMore(null);}}>{arende.avlidenNamn}: {arende.status}</h3>
@@ -202,9 +234,9 @@ export default function ArendeCard({
         <p
           className = "arende-typ-tag"
           key={type}
-          style={{ backgroundColor: typeColor[type]?.[0] || "transparent" }}
+          style={{ backgroundColor: typeColorMap[type]?.[0] || "transparent" }}
         >
-          {type}
+          {labelFor(type)}
           {arende.status !== "Stängt" && (
           <button
             type="button"
@@ -223,8 +255,8 @@ export default function ArendeCard({
               className="arende-typ-tag-delete-button"
               onClick={(e) => {
                 e.stopPropagation();
-                if (window.confirm(`Är du säker på att du vill ta bort taggen "${type}"?`)) {
-                  handleRemoveType(arende, setArenden, type, priceConfig);
+                if (window.confirm(`Är du säker på att du vill ta bort taggen "${labelFor(type)}"?`)) {
+                  handleRemoveType(arende, setArenden, type, priceConfig, dependentMap);
                 }
               }}
             >
@@ -240,12 +272,12 @@ export default function ArendeCard({
           onClick={(e) => e.stopPropagation()}
           onChange={(e) => {
             e.stopPropagation();
-            handleAddType(arende, setArenden, e.target.value, priceConfig);
+            handleAddType(arende, setArenden, e.target.value, priceConfig, dependentMap);
           }}
         >
           <option value="">+</option>
           {availableTypes.map(type => (
-            <option key={type} value={type}>{type}</option>
+            <option key={type} value={type}>{labelFor(type)}</option>
           ))}
         </select>
       )}
@@ -263,7 +295,7 @@ export default function ArendeCard({
             onClick={(e) => e.stopPropagation()}
             onSubmit={submitJobbForm}
           >
-            <h3>Markera jobb som utfört: {jobbFormType}</h3>
+            <h3>Markera jobb som utfört: {labelFor(jobbFormType)}</h3>
             <label>
               Vem utförde jobbet?
               <input
@@ -296,18 +328,20 @@ export default function ArendeCard({
       )}
       <div className = "arende-typ-checkboxes-and-header">
       <div className = "arende-typ-checkboxes">
-      {(hasType(arende.arendeTyp, "Ny sten") || hasType(arende.arendeTyp, "Nyinskription")) && <>
-      <div>
-      <label>Kund</label>
-      <input type = "checkbox" checked = {isGodkannandeChecked(arende, "kund")} onChange = {() => handleStatusChange("kund", arende, setArenden)}></input>
+      {onApprovalTrack && <>
+      {requiredParties.map((party) => (
+      <div key={party}>
+      <label>{partyLabel(party)}</label>
+      <input type = "checkbox" checked = {isGodkannandeChecked(arende, party)} onChange = {() => handleStatusChange(party, arende, setArenden, null, arendeTyper)}></input>
       </div>
-      <div>
-      <label>Kyrkogård</label>
-      <input type = "checkbox" checked = {isGodkannandeChecked(arende, "kyrkogård")} onChange = {() => handleStatusChange("kyrkogård", arende, setArenden)}></input>
-      </div>
-      {hasType(arende.arendeTyp, "Ny sten") && <div>
+      ))}
+      {showSignerad && <div>
       <label>Signerad</label>
       <input type = "checkbox" checked = {arende.signerad === 1 || arende.status === "Väntar svar av kyrkogård" || arende.status === "Godkänd av kund, väntar svar av kyrkogård" || arende.status === "Väntar svar av kund och kyrkogård" || arende.status === "Godkänd av kyrkogård" || arende.status === "Godkänd av kyrkogård, väntar svar av kund" || arende.status === "Redo" || arende.status === "Stängt"} onChange = {() => handleSignerad(arende, setArenden)} />
+      </div>}
+      {showHamtad && <div>
+      <label>Hämtad</label>
+      <input type = "checkbox" checked = {isHamtad(arende)} onChange = {() => toggleHamtad(arende, { setArenden })} />
       </div>}
       </>}
       <div className = "fakturerad-checkbox">
@@ -315,8 +349,18 @@ export default function ArendeCard({
       <input type = "checkbox" checked = {arende.fakturerad === 1} onChange = {() => handleFakturerad(arende, setArenden)} />
       </div>
       </div>
+      {!hasActionButtons && deadlineLabel && (
+        <p className="arende-card-deadline">{deadlineLabel}</p>
+      )}
       </div>
-      <ArendeCardButtons arende = {arende} onRecordAnsokan = {onRecordAnsokan}/>
+      {hasActionButtons ? (
+        <div className="arende-card-actions-row">
+          <ArendeCardButtons arende={arende} onRecordAnsokan={onRecordAnsokan} />
+          {deadlineLabel && <p className="arende-card-deadline">{deadlineLabel}</p>}
+        </div>
+      ) : (
+        <ArendeCardButtons arende={arende} onRecordAnsokan={onRecordAnsokan} />
+      )}
       {showMore === arende.id && <div>
       <p><strong>{arende.status}</strong></p>
       <div className = "arende-card-info-entry">

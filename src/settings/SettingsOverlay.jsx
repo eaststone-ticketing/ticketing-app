@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import UserSettingsTab from './UserSettingsTab.jsx'
 import PriceSettingsTab from './PriceSettingsTab.jsx'
+import ArendeTyperSettingsTab from './ArendeTyperSettingsTab.jsx'
 import './SettingsOverlay.css'
 
-const PRICE_SETTINGS_USERS = new Set(['felix', 'lotten', 'ian'])
+const ADMIN_SETTINGS_USERS = new Set(['felix', 'lotten', 'ian'])
 
 export default function SettingsOverlay({
   onClose,
@@ -12,16 +13,17 @@ export default function SettingsOverlay({
   setPrideThemeOutOfSeason,
 }) {
   const userName = JSON.parse(localStorage.getItem('user'))?.userName ?? ''
-  const canEditPrices = PRICE_SETTINGS_USERS.has(userName.toLowerCase())
+  const canEditAdminSettings = ADMIN_SETTINGS_USERS.has(userName.toLowerCase())
   const [activeTab, setActiveTab] = useState('user')
 
   const tabs = useMemo(() => {
     const list = [{ id: 'user', label: 'Användarinställningar' }]
-    if (canEditPrices) {
+    if (canEditAdminSettings) {
+      list.push({ id: 'arendetyper', label: 'Ärendetyper' })
       list.push({ id: 'price', label: 'Priser' })
     }
     return list
-  }, [canEditPrices])
+  }, [canEditAdminSettings])
 
   return createPortal(
     <div
@@ -67,7 +69,10 @@ export default function SettingsOverlay({
             setPrideThemeOutOfSeason={setPrideThemeOutOfSeason}
           />
         )}
-        {activeTab === 'price' && canEditPrices && (
+        {activeTab === 'arendetyper' && canEditAdminSettings && (
+          <ArendeTyperSettingsTab onCancel={onClose} />
+        )}
+        {activeTab === 'price' && canEditAdminSettings && (
           <PriceSettingsTab onCancel={onClose} />
         )}
       </div>

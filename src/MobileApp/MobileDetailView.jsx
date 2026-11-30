@@ -2,16 +2,19 @@ import { getKommentarer, addKommentarer, updateArende } from '../api.js'
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import MobileBildView from './MobileBildView.jsx'
-import { typeColor } from '../Helpers/ticketColors.js'
 import getTypes from '../Helpers/getTypes.js'
 import {
-  DEPENDENT_TYPES,
+  buildDependentTypesMap,
   canCombineTypes,
   getAvailableTypesToAdd,
+  getTypeById,
+  resolveTypeToken,
 } from '../Helpers/arendeTypeOptions.js'
+import { useArendeTyper } from '../Helpers/ArendeTyperContext.jsx'
 import addFinishComment from '../ArendeTab/addFinishComment.js'
 import laggTillTrace from '../laggTillTrace.jsx'
 import archiveLinkedStones from '../Helpers/archiveLinkedStones.js'
+import { attrWithoutDeadline } from '../Helpers/setDeadline.js'
 
 function findTaggedUsers(comment) {
   const regex = /@([^\s@]+)/g;
@@ -52,10 +55,18 @@ export default function MobileDetailView({ arende, setActiveArende, setArenden }
   const [view, setView] = useState('oversikt')
   const [jobbFormType, setJobbFormType] = useState(null)
   const [jobbForm, setJobbForm] = useState(EMPTY_JOBB_FORM)
+  const { arendeTyper, typeColorMap } = useArendeTyper()
+  const dependentMap = buildDependentTypesMap(arendeTyper)
 
   const currentTypes = getTypes(arende.arendeTyp)
-  const canCombine = canCombineTypes(currentTypes)
-  const availableTypes = getAvailableTypesToAdd(currentTypes)
+  const canCombine = canCombineTypes(currentTypes, arendeTyper)
+  const availableTypes = getAvailableTypesToAdd(currentTypes, arendeTyper)
+
+  function labelFor(typeId) {
+    return getTypeById(typeId, arendeTyper)?.name
+      || resolveTypeToken(typeId, arendeTyper)?.name
+      || typeId
+  }
 
   useEffect(() => {
     async function loadKommentarer() {
@@ -100,7 +111,7 @@ export default function MobileDetailView({ arende, setActiveArende, setArenden }
 
   async function handleAddType(typeToAdd) {
     if (!typeToAdd || currentTypes.includes(typeToAdd)) return
-    const requiredType = DEPENDENT_TYPES[typeToAdd]
+    const requiredType = dependentMap[typeToAdd]
     if (requiredType && !currentTypes.includes(requiredType)) return
     const updatedArende = {
       ...arende,
@@ -113,8 +124,8 @@ export default function MobileDetailView({ arende, setActiveArende, setArenden }
   async function handleRemoveType(typeToRemove) {
     if (currentTypes.length <= 1) return
     if (
-      Object.values(DEPENDENT_TYPES).includes(typeToRemove) &&
-      currentTypes.some(type => DEPENDENT_TYPES[type] === typeToRemove)
+      Object.values(dependentMap).includes(typeToRemove) &&
+      currentTypes.some(type => dependentMap[type] === typeToRemove)
     ) {
       window.alert(`Ta bort beroende typer (t.ex. Omslipning) innan du tar bort ${typeToRemove}.`)
       return
@@ -145,8 +156,8 @@ export default function MobileDetailView({ arende, setActiveArende, setArenden }
     const types = getTypes(arendeSnapshot.arendeTyp)
 
     if (
-      Object.values(DEPENDENT_TYPES).includes(finishedType) &&
-      types.some(type => DEPENDENT_TYPES[type] === finishedType)
+      Object.values(dependentMap).includes(finishedType) &&
+      types.some(type => dependentMap[type] === finishedType)
     ) {
       window.alert(`Ta bort eller slutför beroende typer (t.ex. Omslipning) innan du slutför ${finishedType}.`)
       return
@@ -158,7 +169,11 @@ export default function MobileDetailView({ arende, setActiveArende, setArenden }
             ...arendeSnapshot,
             arendeTyp: types.filter(type => type !== finishedType).join(", "),
           }
-        : { ...arendeSnapshot, status: "Stängt" }
+        : {
+            ...arendeSnapshot,
+            status: "Stängt",
+            attr: attrWithoutDeadline(arendeSnapshot.attr),
+          }
 
     applyArendeUpdate(updatedArende)
     closeJobbForm()
@@ -226,9 +241,9 @@ export default function MobileDetailView({ arende, setActiveArende, setArenden }
               <div
                 className="mobile-type-tag"
                 key={type}
-                style={{ backgroundColor: typeColor[type]?.[0] || "transparent" }}
+                style={{ backgroundColor: typeColorMap[type]?.[0] || "transparent" }}
               >
-                <span className="mobile-type-tag-label">{type}</span>
+                <span className="mobile-type-tag-label">{labelFor(type)}</span>
                 <button
                   type="button"
                   className="mobile-type-tag-check"
@@ -241,7 +256,7 @@ export default function MobileDetailView({ arende, setActiveArende, setArenden }
                     type="button"
                     className="mobile-type-tag-delete"
                     onClick={() => {
-                      if (window.confirm(`Är du säker på att du vill ta bort taggen "${type}"?`)) {
+                      if (window.confirm(`Är du säker på att du vill ta bort taggen "${labelFor(type)}"?`)) {
                         handleRemoveType(type)
                       }
                     }}
@@ -259,7 +274,7 @@ export default function MobileDetailView({ arende, setActiveArende, setArenden }
               >
                 <option value="">+</option>
                 {availableTypes.map(type => (
-                  <option key={type} value={type}>{type}</option>
+                  <option key={type} value={type}>{labelFor(type)}</option>
                 ))}
               </select>
             )}

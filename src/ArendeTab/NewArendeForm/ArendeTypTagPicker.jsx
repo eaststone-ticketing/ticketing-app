@@ -1,20 +1,28 @@
-import { typeColor } from '../../Helpers/ticketColors.js'
 import {
-  DEPENDENT_TYPES,
+  buildDependentTypesMap,
   getAvailableTypesToAdd,
   canCombineTypes,
+  getTypeById,
+  resolveTypeToken,
 } from '../../Helpers/arendeTypeOptions.js'
+import { useArendeTyper } from '../../Helpers/ArendeTyperContext.jsx'
 import './ArendeTypTagPicker.css'
 
 export default function ArendeTypTagPicker({ types = [], onChange }) {
-  const canCombine = canCombineTypes(types)
-  const availableTypes = getAvailableTypesToAdd(types, {
+  const { arendeTyper, typeColorMap } = useArendeTyper()
+  const dependentMap = buildDependentTypesMap(arendeTyper)
+  const canCombine = canCombineTypes(types, arendeTyper)
+  const availableTypes = getAvailableTypesToAdd(types, arendeTyper, {
     includeNonCombinableWhenEmpty: true,
   })
 
+  function labelFor(typeId) {
+    return getTypeById(typeId, arendeTyper)?.name || resolveTypeToken(typeId, arendeTyper)?.name || typeId
+  }
+
   function addType(typeToAdd) {
     if (!typeToAdd || types.includes(typeToAdd)) return
-    const requiredType = DEPENDENT_TYPES[typeToAdd]
+    const requiredType = dependentMap[typeToAdd]
     if (requiredType && !types.includes(requiredType)) return
     onChange([...types, typeToAdd])
   }
@@ -25,11 +33,11 @@ export default function ArendeTypTagPicker({ types = [], onChange }) {
       return
     }
     if (
-      Object.values(DEPENDENT_TYPES).includes(typeToRemove) &&
-      types.some((type) => DEPENDENT_TYPES[type] === typeToRemove)
+      Object.values(dependentMap).includes(typeToRemove) &&
+      types.some((type) => dependentMap[type] === typeToRemove)
     ) {
       window.alert(
-        `Ta bort beroende typer (t.ex. Omslipning) innan du tar bort ${typeToRemove}.`
+        `Ta bort beroende typer (t.ex. Omslipning) innan du tar bort ${labelFor(typeToRemove)}.`
       )
       return
     }
@@ -45,14 +53,14 @@ export default function ArendeTypTagPicker({ types = [], onChange }) {
         <p
           className="arende-typ-tag"
           key={type}
-          style={{ backgroundColor: typeColor[type]?.[0] || 'transparent' }}
+          style={{ backgroundColor: typeColorMap[type]?.[0] || 'transparent' }}
         >
-          {type}
+          {labelFor(type)}
           <button
             type="button"
             className="arende-typ-tag-delete-button"
             onClick={() => removeType(type)}
-            aria-label={`Ta bort ${type}`}
+            aria-label={`Ta bort ${labelFor(type)}`}
           >
             x
           </button>
@@ -66,9 +74,9 @@ export default function ArendeTypTagPicker({ types = [], onChange }) {
           aria-label="Lägg till ärendetyp"
         >
           <option value="">+</option>
-          {availableTypes.map((type) => (
-            <option key={type} value={type}>
-              {type}
+          {availableTypes.map((typeId) => (
+            <option key={typeId} value={typeId}>
+              {labelFor(typeId)}
             </option>
           ))}
         </select>

@@ -1,38 +1,31 @@
-import hasType from './Helpers/hasType.js'
-import { canSendAnsokan } from './Helpers/approvalFields.js'
+import {
+  canSendAnsokan,
+  getRequiredParties,
+  ansokanButtonLabel,
+} from './Helpers/approvalFields.js'
+import { useArendeTyper } from './Helpers/ArendeTyperContext.jsx'
 
 export default function ArendeCardButtons({ arende, onRecordAnsokan }) {
-  const onApprovalTrack =
-    hasType(arende.arendeTyp, 'Ny sten') ||
-    hasType(arende.arendeTyp, 'Nyinskription')
+  const { arendeTyper } = useArendeTyper()
+  const requiredParties = getRequiredParties(arende.arendeTyp, arendeTyper)
 
-  if (!onApprovalTrack) return null
+  if (requiredParties.length === 0) return null
 
-  const showSkiss = canSendAnsokan(arende, 'kund')
-  const showAnsokan = canSendAnsokan(arende, 'kyrkogård')
-
-  if (!showSkiss && !showAnsokan) return null
+  const sendable = requiredParties.filter((party) => canSendAnsokan(arende, party))
+  if (sendable.length === 0) return null
 
   return (
     <div>
-      {showSkiss && (
+      {sendable.map((party) => (
         <button
+          key={party}
           className="send-button"
           type="button"
-          onClick={() => onRecordAnsokan('kund', arende)}
+          onClick={() => onRecordAnsokan(party, arende)}
         >
-          Skickat skiss →→
+          {ansokanButtonLabel(party)}
         </button>
-      )}
-      {showAnsokan && (
-        <button
-          className="send-button"
-          type="button"
-          onClick={() => onRecordAnsokan('kyrkogård', arende)}
-        >
-          Skickat ansökan →→
-        </button>
-      )}
+      ))}
     </div>
   )
 }

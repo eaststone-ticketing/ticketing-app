@@ -22,6 +22,7 @@ import buildKostnadLines, {
 } from '../../Helpers/buildKostnadLines.js'
 import { kostnadLinesToArtiklar } from '../../Helpers/artiklarHelpers.js'
 import { usePriceConfig } from '../../Helpers/PriceConfigContext.jsx'
+import { useArendeTyper } from '../../Helpers/ArendeTyperContext.jsx'
 import getTypes from '../../Helpers/getTypes.js'
 import hasType from '../../Helpers/hasType.js'
 import { initialApprovalState } from '../../Helpers/approvalFields.js'
@@ -129,6 +130,7 @@ const [ovrigTillagg, setOvrigTillagg] = useState(null)
 const [rabattTillagg, setRabattTillagg] = useState(null)
 const depKeysRef = useRef({})
 const { priceConfig } = usePriceConfig()
+  const { arendeTyper } = useArendeTyper()
 const fargTillaggOptions = getFargTillaggOptions(priceConfig)
 const reliefOption = fargTillaggOptions.find((opt) => opt.id === 'relief')
 
@@ -201,8 +203,8 @@ const stenSkulptur = watch('sten.skulptur');
 const stenLykthal = watch('sten.lykthal');
 const stenLaserportratt = watch('sten.laserportratt');
 const stenSpecialBlasting = watch('sten.specialBlasting');
-const hasNySten = hasType(arendeTypValue, 'Ny sten');
-const isNyinskription = hasType(arendeTypValue, 'Nyinskription');
+const hasNySten = hasType(arendeTypValue, 'ny-sten');
+const isNyinskription = hasType(arendeTypValue, 'nyinskription');
 const needsStenObjekt = hasNySten || isNyinskription;
 const stenStatusOptions = isNyinskription && !hasNySten ? TEXTKOMPLETTERING_STATUS : STEN_STATUS_OPTIONS;
 const stenDefaultStatus = isNyinskription && !hasNySten ? 'Behöver hämtas' : 'Behöver beställas';
@@ -499,8 +501,8 @@ const onSubmit = async (data) => {
     }
 
     const sourceStenAttr = useExistingSten ? selectedLagerSten?.attr : sten
-    const submitIsNyinskription = hasType(data.arendeTyp, 'Nyinskription')
-    const submitHasNySten = hasType(data.arendeTyp, 'Ny sten')
+    const submitIsNyinskription = hasType(data.arendeTyp, 'nyinskription')
+    const submitHasNySten = hasType(data.arendeTyp, 'ny-sten')
 
     const newArende = await addArende({
       datum,
@@ -539,10 +541,11 @@ const onSubmit = async (data) => {
       tillbehor: data.tillbehor,
       sockel: data.sockel ? 1 : 0,
       staende: data.staende,
-      ...initialApprovalState(data.arendeTyp),
+      ...initialApprovalState(data.arendeTyp, arendeTyper),
       gravrattsinnehavare: data.gravrattsinnehavare,
       ursprung: data.ursprung,
       nuvarandeText: data.nuvarandeText,
+      attr: submitIsNyinskription ? { hamtad: 0 } : {},
     })
 
     laggTillTrace("har skapat ärendet", newArende)

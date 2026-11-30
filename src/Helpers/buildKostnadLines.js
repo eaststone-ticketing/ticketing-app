@@ -2,18 +2,22 @@ import { STONE_PRICE_CONFIG } from './stonePriceConfig.js'
 import buildStonePriceBreakdown from './buildStonePriceBreakdown.js'
 import { cmToMm } from './stoneUnits.js'
 import getTypes from './getTypes.js'
+import {
+  resolveTypeToken,
+  tokenToTypeId,
+} from './arendeTypeOptions.js'
 
 function jobStandardPrices(priceConfig) {
   return {
-    Nyinskription: priceConfig.NYINSKRIPTION_STANDARD,
-    Rengöring: priceConfig.RENGORING_STANDARD,
-    Ommålning: priceConfig.OMMALNING_STANDARD,
-    Omslipning: priceConfig.OMSLIPNING_STANDARD,
-    Stabilisering: priceConfig.STABILISERING_STANDARD,
-    Inspektion: null,
-    Högalid: null,
-    'Lilla Dalen': null,
-    Övrigt: null,
+    nyinskription: priceConfig.NYINSKRIPTION_STANDARD,
+    rengoring: priceConfig.RENGORING_STANDARD,
+    ommalning: priceConfig.OMMALNING_STANDARD,
+    omslipning: priceConfig.OMSLIPNING_STANDARD,
+    stabilisering: priceConfig.STABILISERING_STANDARD,
+    inspektion: null,
+    hogalid: null,
+    'lilla-dalen': null,
+    ovrigt: null,
   }
 }
 
@@ -112,15 +116,17 @@ function stoneDependencyKey(attr) {
   ].join(':')
 }
 
-function pushJobLine(lines, arendeTyp, sten, priceConfig) {
+function pushJobLine(lines, typeToken, sten, priceConfig) {
+  const typeId = tokenToTypeId(typeToken)
   const prices = jobStandardPrices(priceConfig)
-  if (!Object.prototype.hasOwnProperty.call(prices, arendeTyp)) return
+  if (!Object.prototype.hasOwnProperty.call(prices, typeId)) return
 
-  const baseAmount = prices[arendeTyp]
-  const jobDepKey = `job:${arendeTyp}`
-  const jobId = `job-${arendeTyp}`
+  const label = resolveTypeToken(typeToken)?.name || typeToken
+  const baseAmount = prices[typeId]
+  const jobDepKey = `job:${typeId}`
+  const jobId = `job-${typeId}`
 
-  if (arendeTyp === 'Nyinskription' && typeof baseAmount === 'number') {
+  if (typeId === 'nyinskription' && typeof baseAmount === 'number') {
     const children = [
       {
         id: `${jobId}-standard`,
@@ -140,7 +146,7 @@ function pushJobLine(lines, arendeTyp, sten, priceConfig) {
     const total = children.reduce((sum, child) => sum + child.amount, 0)
     lines.push({
       id: jobId,
-      label: arendeTyp,
+      label,
       amount: total,
       dependencyKey: jobDepKey,
       children,
@@ -150,7 +156,7 @@ function pushJobLine(lines, arendeTyp, sten, priceConfig) {
 
   lines.push({
     id: jobId,
-    label: arendeTyp,
+    label,
     amount: baseAmount,
     dependencyKey: jobDepKey,
   })
@@ -175,7 +181,7 @@ export default function buildKostnadLines({
   if (!types.length) return lines
 
   for (const type of types) {
-    if (type === 'Ny sten') {
+    if (tokenToTypeId(type) === 'ny-sten') {
       const attr = useExistingSten
         ? selectedLagerSten?.attr
         : stenAttrFromForm(sten)

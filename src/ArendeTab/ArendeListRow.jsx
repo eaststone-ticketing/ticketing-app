@@ -1,4 +1,6 @@
 import './ArendeListRow.css'
+import { useArendeTyper } from '../Helpers/ArendeTyperContext.jsx'
+import { formatArendeTypLabel } from '../Helpers/arendeTypeOptions.js'
 
 export function ArendeListHeader() {
   return (
@@ -13,6 +15,7 @@ export function ArendeListHeader() {
 }
 
 export default function ArendeListRow({ arende, setActiveArende }) {
+  const { arendeTyper } = useArendeTyper()
   return (
     <div
       className="arende-list-row"
@@ -27,7 +30,7 @@ export default function ArendeListRow({ arende, setActiveArende }) {
       }}
     >
       <span className="arende-list-row-primary">{arende.avlidenNamn || "—"}</span>
-      <span>{arende.arendeTyp || "—"}</span>
+      <span>{formatArendeTypLabel(arende.arendeTyp, arendeTyper) || "—"}</span>
       <span className="arende-list-row-date">{arende.datum || "—"}</span>
       <span>{arende.kyrkogard || "—"}</span>
       <span>{arende.bestallare || "—"}</span>

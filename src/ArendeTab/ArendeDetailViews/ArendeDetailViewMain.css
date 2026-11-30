@@ -281,6 +281,53 @@
   appearance: auto;
 }
 
+.arende-detail-deadline {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 8px;
+  padding: 2px;
+}
+
+.arende-detail-deadline label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.arende-detail-deadline input[type="date"] {
+  font-family: inherit;
+  font-size: 14px;
+  border: 1px solid var(--element-darker);
+  border-radius: 6px;
+  background: var(--surface);
+  padding: 4px 6px;
+  color: var(--text);
+  max-width: 100%;
+}
+
+.arende-detail-deadline-clear {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 2px 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid var(--element-darker);
+  border-radius: 6px;
+  background: var(--element-dark);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.arende-detail-deadline-clear:hover:not(:disabled) {
+  background: var(--element-darker);
+}
+
+.arende-detail-deadline-clear:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .godkannande-info{
   display:flex;
   flex-direction:column;

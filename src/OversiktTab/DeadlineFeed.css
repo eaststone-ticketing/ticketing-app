@@ -1,0 +1,122 @@
+.deadline-feed-container {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--element);
+  border-radius: 15px;
+  padding: 0 12px 12px 12px;
+  box-sizing: border-box;
+}
+
+.deadline-feed-container h3 {
+  margin: 12px 0 8px 0;
+  flex-shrink: 0;
+}
+
+.deadline-feed-empty {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.deadline-feed-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.deadline-feed-row {
+  border-bottom: 1px solid var(--element-darker);
+  background: var(--surface);
+}
+
+.deadline-feed-row:nth-child(even) {
+  background: var(--element);
+}
+
+.deadline-feed-row-past-due,
+.deadline-feed-row-past-due:nth-child(even) {
+  background: color-mix(in srgb, var(--danger) 22%, var(--surface));
+}
+
+.deadline-feed-row-main {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px;
+}
+
+.deadline-feed-open {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+
+.deadline-feed-open:hover {
+  text-decoration: underline;
+  background: transparent;
+}
+
+.deadline-feed-id,
+.deadline-feed-name {
+  font-weight: 600;
+}
+
+.deadline-feed-id {
+  font-variant-numeric: tabular-nums;
+}
+
+.deadline-feed-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deadline-feed-date {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.deadline-feed-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  border-radius: 4px;
+  flex-shrink: 0;
+  line-height: 1;
+  padding: 0;
+}
+
+.deadline-feed-toggle-icon {
+  font-size: 30px;
+}
+
+.deadline-feed-toggle:hover {
+  background: transparent;
+}
+
+.deadline-feed-details {
+  padding: 0 10px 8px 52px;
+  font-size: 13px;
+}
+
+.deadline-feed-details p {
+  margin: 2px 0;
+}

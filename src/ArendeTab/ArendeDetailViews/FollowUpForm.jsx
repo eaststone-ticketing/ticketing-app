@@ -4,9 +4,9 @@ import { addArende, addKommentarer } from '../../api.js';
 import laggTillTrace from '../../laggTillTrace.jsx';
 import { withSyncedSmajobbArtiklar } from '../../Helpers/artiklarHelpers.js';
 import { usePriceConfig } from '../../Helpers/PriceConfigContext.jsx';
+import { useArendeTyper } from '../../Helpers/ArendeTyperContext.jsx';
 import { initialApprovalState } from '../../Helpers/approvalFields.js';
-
-const FOLLOW_UP_TYPES = ["Inspektion", "Stabilisering", "Rengöring", "Nyinskription"];
+import { followUpTypeIds, getTypeById } from '../../Helpers/arendeTypeOptions.js';
 
 const EMPTY_FORM = {
   arendeTyp: "",
@@ -35,20 +35,21 @@ function appendNameAndDate(innehall) {
   return innehall + `\n\n${timestamp}`;
 }
 
-function buildFollowUp(original, form, priceConfig) {
+function buildFollowUp(original, form, priceConfig, arendeTyper) {
   const { id: _id, deleted_at: _deletedAt, ...rest } = original;
-  const isNyinskription = form.arendeTyp === "Nyinskription";
+  const isNyinskription = form.arendeTyp === "nyinskription";
 
   return withSyncedSmajobbArtiklar(
     {
       ...rest,
       datum: new Date().toISOString().split('T')[0],
       arendeTyp: form.arendeTyp,
-      ...initialApprovalState(form.arendeTyp),
+      ...initialApprovalState(form.arendeTyp, arendeTyper),
       signerad: 0,
       fakturerad: 0,
       artiklar: {},
       pris: "",
+      attr: isNyinskription ? { hamtad: 0 } : {},
       avlidenNamn: isNyinskription ? form.tillkommandeNamn.trim() : original.avlidenNamn,
       nuvarandeText: isNyinskription ? (original.avlidenNamn ?? "") : original.nuvarandeText,
       fodelseDatum: isNyinskription ? "" : original.fodelseDatum,
@@ -70,6 +71,8 @@ function buildFollowUp(original, form, priceConfig) {
 
 export default function FollowUpForm({ original, setArenden, onClose, onCreated }) {
   const { priceConfig } = usePriceConfig();
+  const { arendeTyper } = useArendeTyper();
+  const followUpTypes = followUpTypeIds(arendeTyper);
   const [form, setForm] = useState(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -84,7 +87,7 @@ export default function FollowUpForm({ original, setArenden, onClose, onCreated 
 
     if (
       !form.beskrivning.trim() ||
-      (form.arendeTyp === "Nyinskription" && !form.tillkommandeNamn.trim()) ||
+      (form.arendeTyp === "nyinskription" && !form.tillkommandeNamn.trim()) ||
       (form.annanKund && (!form.bestallare.trim() || !form.adress.trim() || !form.email.trim() || !form.tel.trim()))
     ) {
       setError("Fyll i alla obligatoriska fält.");
@@ -100,7 +103,7 @@ export default function FollowUpForm({ original, setArenden, onClose, onCreated 
 
     let newArende;
     try {
-      newArende = await addArende(buildFollowUp(original, form, priceConfig));
+      newArende = await addArende(buildFollowUp(original, form, priceConfig, arendeTyper));
     } catch (err) {
       console.error("Kunde inte skapa uppföljning:", err);
       setError("Kunde inte skapa uppföljningen.");
@@ -158,12 +161,14 @@ export default function FollowUpForm({ original, setArenden, onClose, onCreated 
             onChange={(e) => updateField("arendeTyp", e.target.value)}
           >
             <option value="">Välj ärendetyp</option>
-            {FOLLOW_UP_TYPES.map(type => (
-              <option key={type} value={type}>{type}</option>
+            {followUpTypes.map(typeId => (
+              <option key={typeId} value={typeId}>
+                {getTypeById(typeId, arendeTyper)?.name || typeId}
+              </option>
             ))}
           </select>
         </label>
-        {form.arendeTyp === "Nyinskription" && (
+        {form.arendeTyp === "nyinskription" && (
           <label>
             Tillkommande namn
             <input

@@ -14,11 +14,18 @@ import {Infobox} from "./Infoboxes/Infobox.jsx"
 import StenView from './StenView/StenView'
 import ArtiklarView from './ArtiklarView/ArtiklarView.jsx'
 import  ArendeImageView from './ArendeImageView/ArendeImageView.jsx'
-import getTypes from '../../Helpers/getTypes.js'
 import hasType from '../../Helpers/hasType.js'
-import { isGodkannandeChecked } from '../../Helpers/approvalFields.js'
+import { formatArendeTypLabel } from '../../Helpers/arendeTypeOptions.js'
+import {
+  isGodkannandeChecked,
+  getRequiredParties,
+  partyLabel,
+} from '../../Helpers/approvalFields.js'
 import deriveStatus from '../../Helpers/deriveStatus.js'
 import FollowUpForm from './FollowUpForm.jsx'
+import toggleHamtad, { isHamtad } from '../../Helpers/toggleHamtad.js'
+import setDeadline from '../../Helpers/setDeadline.js'
+import { useArendeTyper } from '../../Helpers/ArendeTyperContext.jsx'
 
 export function ArendeDetailViewMain({setActiveArende, activeArende, setActiveTab, setArenden, setKyrkogardToOpen}) {
 
@@ -35,12 +42,16 @@ const [designEdit, setDesignEdit] = useState(false);
 const [arendeDetailState, setArendeDetailState] = useState("oversikt");
 const [arendeBilderCount, setArendeBilderCount] = useState(0);
 const [showFollowUp, setShowFollowUp] = useState(false);
+const { arendeTyper } = useArendeTyper();
 
-const arendeTypes = getTypes(activeArende.arendeTyp);
-const hasNySten = arendeTypes.some(type => type === "Ny sten");
-const hasNyinskription = arendeTypes.some(type => type === "Nyinskription");
-const hasHogalid = arendeTypes.some(type => type === "Högalid");
-const hasLillaDalen = arendeTypes.some(type => type === "Lilla Dalen");
+const hasNySten = hasType(activeArende.arendeTyp, 'ny-sten');
+const hasNyinskription = hasType(activeArende.arendeTyp, 'nyinskription');
+const hasHogalid = hasType(activeArende.arendeTyp, 'hogalid');
+const hasLillaDalen = hasType(activeArende.arendeTyp, 'lilla-dalen');
+const requiredParties = getRequiredParties(activeArende.arendeTyp, arendeTyper);
+const onApprovalTrack = requiredParties.length > 0;
+const showSignerad = requiredParties.includes('kyrkogård');
+const showHamtad = hasNyinskription;
 
 useEffect(() => {
 
@@ -175,12 +186,13 @@ async function changeGodkannandeDetails(godkannare, data) {
   )
   const ansokan = Array.isArray(activeArende.ansokan) ? activeArende.ansokan : []
   const terminal = ['Stängt', 'raderad', 'LEGACY'].includes(activeArende.status)
+  const parties = getRequiredParties(activeArende.arendeTyp, arendeTyper)
   const patch = {
     godkannanden: nextGodkannanden,
     ansokan,
     status: terminal
       ? activeArende.status
-      : deriveStatus({ godkannanden: nextGodkannanden, ansokan }),
+      : deriveStatus({ godkannanden: nextGodkannanden, ansokan }, parties),
   }
   try {
     await updateArende(activeArende.id, patch)
@@ -201,7 +213,7 @@ return (<div>
         <button className = {arendeDetailState === "design" ? "active" : ""} onClick = {() => setArendeDetailState("design")}>Design</button>
         <button className = {arendeDetailState === "sten" ? "active" : ""} onClick = {() => setArendeDetailState("sten")}>Sten</button>
         <button className = {arendeDetailState === "artiklar" ? "active" : ""} onClick = {() => setArendeDetailState("artiklar")}>Artiklar</button>
-        <button disabled = {!(hasNySten || hasNyinskription)} className = {arendeDetailState === "godkannanden" ? "active" : ""} onClick = {() => setArendeDetailState("godkannanden")}>Godkännanden</button>
+        <button disabled = {!onApprovalTrack} className = {arendeDetailState === "godkannanden" ? "active" : ""} onClick = {() => setArendeDetailState("godkannanden")}>Godkännanden</button>
         <button className = {arendeDetailState === "fakturor" ? "active" : ""} onClick = {() => setArendeDetailState("fakturor")}>Fakturor</button>
         <button className = {arendeDetailState === "kommentarer" ? "active" : ""} onClick = {() => setArendeDetailState("kommentarer")}>Kommentarer ({kommentarer?.filter(k => k.arendeID === activeArende.id).length})</button>
         <button className = {arendeDetailState === "historik" ? "active" : ""} onClick = {() => setArendeDetailState("historik")}>Historik</button>
@@ -218,10 +230,10 @@ return (<div>
         <div className = "arende-detail-main-header-and-edit-button">
         <h2>{activeArende.avlidenNamn}</h2>
         <DownloadPdfButton arende = {activeArende} />
-        {hasType(activeArende.arendeTyp, "Nyinskription") && hasType(activeArende.arendeTyp, "Omslipning") && (
+        {hasType(activeArende.arendeTyp, "nyinskription") && hasType(activeArende.arendeTyp, "omslipning") && (
           <DownloadPdfButton
             arende={activeArende}
-            asType="Ny sten"
+            asType="ny-sten"
             label="Ladda ned med formulär för ny sten"
           />
         )}
@@ -229,7 +241,7 @@ return (<div>
           <button type="button" onClick={() => setShowFollowUp(true)}>Skapa uppföljning</button>
         )}
         </div>
-        <h3>{activeArende.arendeTyp}</h3>
+        <h3>{formatArendeTypLabel(activeArende.arendeTyp, arendeTyper)}</h3>
         </div>
 
         <div className = "arende-detail-oversikt-layout">
@@ -265,24 +277,45 @@ return (<div>
                   ["Ursprung", "ursprung", "text"]
                   ]}>
           <div className = "arende-detail-checkboxes-container">
-            {(hasNySten || hasNyinskription) && <>
-            <div className = "arende-detail-checkboxes">
-              <label>Godkänd av kund</label>
-              <input type = "checkbox" name = "godkandKund" checked = {isGodkannandeChecked(activeArende, "kund")}  onChange = {()=> handleStatusChange("kund", activeArende, setArenden, setActiveArende)}></input>
+            {onApprovalTrack && <>
+            {requiredParties.map((party) => (
+            <div className = "arende-detail-checkboxes" key={party}>
+              <label>Godkänd av {partyLabel(party).toLowerCase()}</label>
+              <input type = "checkbox" name = {`godkand-${party}`} checked = {isGodkannandeChecked(activeArende, party)}  onChange = {()=> handleStatusChange(party, activeArende, setArenden, setActiveArende, arendeTyper)}></input>
             </div>
-            <div className = "arende-detail-checkboxes">
-              <label>Godkänd av kyrkogård</label>
-              <input type = "checkbox" name = "godkandKyrkogard" checked = {isGodkannandeChecked(activeArende, "kyrkogård")} onChange = { () => handleStatusChange("kyrkogård", activeArende, setArenden, setActiveArende)}></input>
-            </div>
-            {hasNySten && <div className = "arende-detail-checkboxes">
+            ))}
+            {showSignerad && <div className = "arende-detail-checkboxes">
               <label>Signerad</label>
               <input type = "checkbox" name = "signerad" checked = {activeArende.signerad === 1 || activeArende.status === "Väntar svar av kyrkogård" || activeArende.status === "Godkänd av kund, väntar svar av kyrkogård" || activeArende.status === "Väntar svar av kund och kyrkogård" || activeArende.status === "Godkänd av kyrkogård" || activeArende.status === "Godkänd av kyrkogård, väntar svar av kund" || activeArende.status === "Redo" || activeArende.status === "Stängt"} onChange = {() => handleSignerad(activeArende, setArenden)} />
+            </div>}
+            {showHamtad && <div className = "arende-detail-checkboxes">
+              <label>Hämtad</label>
+              <input type = "checkbox" name = "hamtad" checked = {isHamtad(activeArende)} onChange = {() => toggleHamtad(activeArende, { setArenden, setActiveArende })} />
             </div>}
             </>}
             <div className = "arende-detail-checkboxes">
               <label>Fakturerad</label>
               <input type = "checkbox" name = "fakturerad" checked = {activeArende.fakturerad === 1} onChange = {() => handleFakturerad(activeArende, setArenden)} />
             </div>
+            {activeArende.status !== "Stängt" && (
+              <div className="arende-detail-deadline">
+                <label htmlFor="arende-deadline">Deadline</label>
+                <input
+                  id="arende-deadline"
+                  type="date"
+                  value={activeArende.attr?.deadline ?? ""}
+                  onChange={(e) => setDeadline(activeArende, e.target.value, { setArenden, setActiveArende })}
+                />
+                <button
+                  type="button"
+                  className="arende-detail-deadline-clear"
+                  disabled={!activeArende.attr?.deadline}
+                  onClick={() => setDeadline(activeArende, "", { setArenden, setActiveArende })}
+                >
+                  Rensa deadline
+                </button>
+              </div>
+            )}
           </div>
         </Infobox>
                 <Infobox activeArende = {activeArende} setActiveArende = {setActiveArende} header = {"Pris"} editAllowed = {false}
@@ -371,14 +404,12 @@ return (<div>
             </form>}
           </div>
           )}
-          <div className = "arende-detail-checkboxes">
-          <label><strong>Godkänd av kund</strong></label>
-          <input type = "checkbox" name = "godkandKund" checked = {isGodkannandeChecked(activeArende, "kund")}  onChange = {()=> handleStatusChange("kund", activeArende, setArenden, setActiveArende)}></input>
-          </div>          
-          <div className = "arende-detail-checkboxes">
-          <label><strong>Godkänd av kyrkogård</strong></label>
-          <input type = "checkbox" name = "godkandKyrkogard" checked = {isGodkannandeChecked(activeArende, "kyrkogård")} onChange = { () => handleStatusChange("kyrkogård", activeArende, setArenden, setActiveArende)}></input>
+          {requiredParties.map((party) => (
+          <div className = "arende-detail-checkboxes" key={party}>
+          <label><strong>Godkänd av {partyLabel(party).toLowerCase()}</strong></label>
+          <input type = "checkbox" name = {`godkand-${party}`} checked = {isGodkannandeChecked(activeArende, party)}  onChange = {()=> handleStatusChange(party, activeArende, setArenden, setActiveArende, arendeTyper)}></input>
           </div>
+          ))}
           </div>}
         {arendeDetailState === "kommentarer" && <div className = "kommentar-container">
           {kommentarer.map(k => <div className = "kommentar-card" key = {k.id}>

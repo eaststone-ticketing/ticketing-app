@@ -57,15 +57,20 @@
   background-color: var(--element-dark);
 }
 
-/* Backup button (only visible for felix), sits above the logout button */
+/* Admin buttons (only visible for felix), sit above the logout button */
+.oversikt-migrate-button,
 .oversikt-backup-button {
-  margin-top: auto;
   background: none;
   border: 1px solid var(--element-darker);
   border-radius: 8px;
   padding: 6px 12px;
 }
 
+.oversikt-migrate-button {
+  margin-top: auto;
+}
+
+.oversikt-migrate-button:hover,
 .oversikt-backup-button:hover {
   background-color: var(--element-dark);
 }
@@ -93,8 +98,18 @@
   box-sizing: border-box;
 }
 
-.handelselogg-container {
+.handelselogg-column {
   flex: 3;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  height: 100%;
+}
+
+.handelselogg-container {
+  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -165,92 +180,6 @@
 
 .notification-tab:hover {
   background-color: var(--surface);
-}
-
-/* Tidslinje view */
-.tidslinje-view {
-  background-color: var(--element);
-  border-radius: 15px;
-  padding: 0 16px 16px 16px;
-  height: 100%;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.tidslinje-view h3 {
-  margin: 12px 0;
-  flex-shrink: 0;
-}
-
-.tidslinje-controls {
-  display: flex;
-  flex-direction: row;
-  gap: 16px;
-  margin-bottom: 14px;
-  flex-shrink: 0;
-}
-
-.tidslinje-controls label {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.tidslinje-controls select {
-  font-family: inherit;
-  border: 1px solid var(--element-darker);
-  border-radius: 8px;
-  background: var(--surface);
-  padding: 4px 6px;
-}
-
-.tidslinje-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.tidslinje-row {
-  display: grid;
-  grid-template-columns: 160px 110px 1fr;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--element-dark);
-  max-width: 750px;
-}
-
-.tidslinje-note {
-  font-size: 13px;
-  margin: 0 0 10px 0;
-  flex-shrink: 0;
-}
-
-.tidslinje-label {
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.tidslinje-count {
-  font-size: 14px;
-  text-align: right;
-}
-
-.tidslinje-bar-track {
-  height: 10px;
-  background-color: var(--element-dark);
-  border-radius: 5px;
-  overflow: hidden;
-}
-
-.tidslinje-bar {
-  height: 100%;
-  background-color: var(--element-darkest);
-  border-radius: 5px;
 }
 
 /* Saknad information view */

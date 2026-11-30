@@ -1,14 +1,16 @@
-import getTypes from './getTypes.js'
 import { STONE_PRICE_CONFIG } from './stonePriceConfig.js'
+import { hasTypeId, resolveTypeToken } from './arendeTypeOptions.js'
 
-/** Småjobb tied to ärendetyp tags — not addable/removable via Artiklar tab. */
-export const SMAJOBB_LABELS = [
-  'Nyinskription',
-  'Rengöring',
-  'Ommålning',
-  'Omslipning',
-  'Stabilisering',
-]
+/** Småjobb artikel labels (keys in artiklar map) tied to type ids. */
+export const SMAJOBB_BY_TYPE_ID = {
+  nyinskription: 'Nyinskription',
+  rengoring: 'Rengöring',
+  ommalning: 'Ommålning',
+  omslipning: 'Omslipning',
+  stabilisering: 'Stabilisering',
+}
+
+export const SMAJOBB_LABELS = Object.values(SMAJOBB_BY_TYPE_ID)
 
 const SMAJOBB_PRICE_KEYS = {
   Nyinskription: 'NYINSKRIPTION_STANDARD',
@@ -87,10 +89,9 @@ export function syncSmajobbArtiklar(
   priceConfig = STONE_PRICE_CONFIG
 ) {
   const next = normalizeArtiklar(artiklar)
-  const types = getTypes(arendeTyp)
 
-  for (const label of SMAJOBB_LABELS) {
-    if (types.includes(label)) {
+  for (const [typeId, label] of Object.entries(SMAJOBB_BY_TYPE_ID)) {
+    if (hasTypeId(arendeTyp, typeId)) {
       if (!(label in next)) {
         const priceKey = SMAJOBB_PRICE_KEYS[label]
         const amount = priceConfig?.[priceKey]
@@ -145,4 +146,9 @@ export function artiklarAfterStoneLinked(
     next[ARTIKEL_STENMATERIAL] = stonePrice
   }
   return next
+}
+
+/** Resolve type token to display label for kostnad/artikel lines. */
+export function typeTokenLabel(token) {
+  return resolveTypeToken(token)?.name || token
 }

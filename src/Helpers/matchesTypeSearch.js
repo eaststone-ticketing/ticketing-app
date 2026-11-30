@@ -1,13 +1,15 @@
-import getTypes from './getTypes.js';
+import getTypes from './getTypes.js'
+import { tokenToTypeId, TYPE_NAME_TO_ID_ALIASES } from './arendeTypeOptions.js'
 
-// Search labels that should match more than one stored spelling.
-const TYPE_SEARCH_ALIASES = {
-  Inspektion: ["Inspektion", "Inspektering"],
-};
-
+/**
+ * Match search selection (id or display name) against stored arendeTyp tokens.
+ */
 export default function matchesTypeSearch(arendeTyp, typeToSearch) {
-  if (!typeToSearch) return true;
-  const types = getTypes(arendeTyp);
-  const aliases = TYPE_SEARCH_ALIASES[typeToSearch] ?? [typeToSearch];
-  return types.some(type => aliases.includes(type));
+  if (!typeToSearch) return true
+  const targetId =
+    TYPE_NAME_TO_ID_ALIASES[typeToSearch] ||
+    tokenToTypeId(typeToSearch)
+  return getTypes(arendeTyp).some(
+    (token) => tokenToTypeId(token) === targetId
+  )
 }

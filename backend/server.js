@@ -217,7 +217,8 @@ await db.exec(`
 await db.exec(`CREATE TABLE IF NOT EXISTS bilder (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     arendeID INTEGER,
-    key TEXT
+    key TEXT,
+    attr TEXT
 )`)
 
 await db.exec(`
@@ -1228,7 +1229,7 @@ app.get("/alter-table", async (req, res) => {
     let skipped = false;
 
     try {
-      await db.exec(`ALTER TABLE arenden ADD COLUMN attr TEXT;`);
+      await db.exec(`ALTER TABLE bilder ADD COLUMN attr TEXT;`);
       added = true;
     } catch (err) {
       if (String(err.message).includes("duplicate column")) {

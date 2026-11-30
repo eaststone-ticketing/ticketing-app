@@ -2,7 +2,8 @@ import { useState } from 'react';
 import App from './App.jsx';
 import Login from './login.jsx';
 import {useIsMobile} from "./useIsMobile.js"; 
-import MobileApp from "./MobileApp/MobileApp.jsx"; 
+import MobileApp from "./MobileApp/MobileApp.jsx";
+import { ArendeTyperProvider } from './Helpers/ArendeTyperContext.jsx';
 
 function MainApp() {
     console.log("Anything")
@@ -15,17 +16,15 @@ function MainApp() {
   }
 
   return (
-    <>
-      {/* Conditionally render the Login component or App based on user state */}
+    <ArendeTyperProvider>
       {!user ? (
         <Login onLogin={handleLogin} />
       ) : (
         isMobile ?
         <MobileApp user = {user} /> :
         <App user = {user} />
-        
       )}
-    </>
+    </ArendeTyperProvider>
   );
 }
 

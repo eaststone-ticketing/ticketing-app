@@ -1,5 +1,10 @@
 import handleStatusChange from '../../../handleStatusChange.js'
-import { isGodkannandeChecked } from '../../../Helpers/approvalFields.js'
+import {
+  isGodkannandeChecked,
+  getRequiredParties,
+  partyLabel,
+} from '../../../Helpers/approvalFields.js'
+import { useArendeTyper } from '../../../Helpers/ArendeTyperContext.jsx'
 
 function displayGodkannande(list, godkannare) {
   if (!list || list.length === 0) return <></>
@@ -20,55 +25,43 @@ export function GodkannandeDisplayOversikt({
   setArenden,
   setActiveArende,
 }) {
+  const { arendeTyper } = useArendeTyper()
+  const requiredParties = getRequiredParties(activeArende.arendeTyp, arendeTyper)
   const godkannanden = Array.isArray(activeArende.godkannanden)
     ? activeArende.godkannanden
     : []
 
+  if (requiredParties.length === 0) return null
+
   return (
     <div>
       <h3>Godkännanden</h3>
-      <div className="arende-detail-checkboxes">
-        <label>
-          <strong>Godkänd av kund</strong>
-        </label>
-        <input
-          type="checkbox"
-          name="godkandKund"
-          checked={isGodkannandeChecked(activeArende, 'kund')}
-          onChange={() =>
-            handleStatusChange(
-              'kund',
-              activeArende,
-              setArenden,
-              setActiveArende
-            )
-          }
-        />
-      </div>
-      <div className="godkannande-info">
-        {displayGodkannande(godkannanden, 'kund')}
-      </div>
-      <div className="arende-detail-checkboxes">
-        <label>
-          <strong>Godkänd av kyrkogård</strong>
-        </label>
-        <input
-          type="checkbox"
-          name="godkandKyrkogard"
-          checked={isGodkannandeChecked(activeArende, 'kyrkogård')}
-          onChange={() =>
-            handleStatusChange(
-              'kyrkogård',
-              activeArende,
-              setArenden,
-              setActiveArende
-            )
-          }
-        />
-      </div>
-      <div className="godkannande-info">
-        {displayGodkannande(godkannanden, 'kyrkogård')}
-      </div>
+      {requiredParties.map((party) => (
+        <div key={party}>
+          <div className="arende-detail-checkboxes">
+            <label>
+              <strong>Godkänd av {partyLabel(party).toLowerCase()}</strong>
+            </label>
+            <input
+              type="checkbox"
+              name={`godkand-${party}`}
+              checked={isGodkannandeChecked(activeArende, party)}
+              onChange={() =>
+                handleStatusChange(
+                  party,
+                  activeArende,
+                  setArenden,
+                  setActiveArende,
+                  arendeTyper
+                )
+              }
+            />
+          </div>
+          <div className="godkannande-info">
+            {displayGodkannande(godkannanden, party)}
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

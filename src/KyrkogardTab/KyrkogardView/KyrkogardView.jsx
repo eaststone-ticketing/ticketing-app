@@ -4,9 +4,11 @@ import {updateKyrkogard, getKyrkogardar } from '../../api.js'
 import {addRule} from './rulehandling.js'
 import RegelEntry from './RegelEntry.jsx'
 import linkToArende from '../../Helpers/linkToArende.js'
+import { useArendeTyper } from '../../Helpers/ArendeTyperContext.jsx'
+import { formatArendeTypLabel } from '../../Helpers/arendeTypeOptions.js'
 
 export default function KyrkogardView({setKyrkogardTabState, setRedigering, setKyrkogardar, redigering, setActiveKyrkogard, activeKyrkogard, arenden = [], setActiveTab, setActiveArende}) {
-
+  const { arendeTyper } = useArendeTyper()
   const [addRuleEnabled, setAddRuleEnabled] = useState(false)
   const [currentNewRule, setCurrentNewRule] = useState("")
   const [activeDetailTab, setActiveDetailTab] = useState("info")
@@ -118,7 +120,7 @@ export default function KyrkogardView({setKyrkogardTabState, setRedigering, setK
           {koppladeArenden.map((arende) => (
             <div key = {arende.id} className = "kyrkogard-arende-card" onClick = {() => linkToArende(setActiveTab, setActiveArende, arende)}>
               <h4>#{arende.id} {arende.avlidenNamn}</h4>
-              <p>{arende.arendeTyp} — {arende.status}</p>
+              <p>{formatArendeTypLabel(arende.arendeTyp, arendeTyper)} — {arende.status}</p>
             </div>
           ))}
         </div>}

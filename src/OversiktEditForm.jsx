@@ -1,8 +1,11 @@
 import { updateArende } from './api';
 import './OversiktEditForm.css'
 import {useState} from 'react'
+import { useArendeTyper } from './Helpers/ArendeTyperContext.jsx'
+import { formatArendeTypLabel } from './Helpers/arendeTypeOptions.js'
 
 export default function OverSiktEditForm({arende, setOversiktEdit, setActiveArende, kyrkogardar}){
+    const { arendeTyper } = useArendeTyper()
 
     const [formData, setFormData] = useState({
     avlidenNamn: arende.avlidenNamn,
@@ -36,7 +39,7 @@ export default function OverSiktEditForm({arende, setOversiktEdit, setActiveAren
                 <input value = {formData.avlidenNamn} onChange = {(e) => setFormData({...formData, [e.target.name]: e.target.value})} name = "avlidenNamn"></input>
             </div>
             <div className = "edit-form-entry">
-                <label><strong>Ärendetyp: {arende.arendeTyp}</strong></label>
+                <label><strong>Ärendetyp: {formatArendeTypLabel(arende.arendeTyp, arendeTyper)}</strong></label>
             </div>
             <div className = "edit-form-entry">
                 <label><strong>Dödsdatum:</strong></label>

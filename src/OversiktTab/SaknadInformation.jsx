@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import linkToArende from '../Helpers/linkToArende.js'
+import { useArendeTyper } from '../Helpers/ArendeTyperContext.jsx'
+import { formatArendeTypLabel } from '../Helpers/arendeTypeOptions.js'
 import './OversiktTab.css'
 
 function isEmptyish(value) {
@@ -24,6 +26,7 @@ const VARIABLES = {
 };
 
 export default function SaknadInformation({ arenden, setActiveTab, setActiveArende }) {
+  const { arendeTyper } = useArendeTyper()
 
   const [variable, setVariable] = useState("adress");
 
@@ -51,7 +54,7 @@ export default function SaknadInformation({ arenden, setActiveTab, setActiveAren
         {missing.map((arende) => (
           <div key={arende.id} className="saknad-information-card" onClick={() => linkToArende(setActiveTab, setActiveArende, arende)}>
             <h4>#{arende.id} {arende.avlidenNamn}</h4>
-            <p>{arende.arendeTyp ?? "Okänd typ"} — {arende.status}</p>
+            <p>{formatArendeTypLabel(arende.arendeTyp, arendeTyper) || "Okänd typ"} — {arende.status}</p>
           </div>
         ))}
       </div>

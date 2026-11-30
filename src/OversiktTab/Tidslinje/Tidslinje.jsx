@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { getTraces } from '../api.js'
-import interpretPrice from '../Helpers/interpretPrice.js'
-import './OversiktTab.css'
+import { getTraces } from '../../api.js'
+import interpretPrice from '../../Helpers/interpretPrice.js'
+import TidslinjePeriodDetail from './TidslinjePeriodDetail.jsx'
+import './Tidslinje.css'
 
 const MONTH_NAMES = ["Januari", "Februari", "Mars", "April", "Maj", "Juni",
   "Juli", "Augusti", "September", "Oktober", "November", "December"]
@@ -73,7 +74,18 @@ function periodLabel(start, period) {
   return String(start.getFullYear());
 }
 
-export default function Tidslinje({ arenden }) {
+function dedupeArenden(list) {
+  const seen = new Set();
+  const result = [];
+  list.forEach((a) => {
+    if (!a || seen.has(a.id)) return;
+    seen.add(a.id);
+    result.push(a);
+  });
+  return result;
+}
+
+export default function Tidslinje({ arenden, setActiveTab, setActiveArende }) {
 
   const [traces, setTraces] = useState([]);
   const [amount, setAmount] = useState("10");
@@ -81,6 +93,7 @@ export default function Tidslinje({ arenden }) {
   const [metric, setMetric] = useState("registered");
   const [userFilter, setUserFilter] = useState("");
   const [ursprungFilter, setUrsprungFilter] = useState("");
+  const [selectedIndex, setSelectedIndex] = useState(0);
 
   useEffect(() => {
     async function loadTraces() {
@@ -89,6 +102,10 @@ export default function Tidslinje({ arenden }) {
     }
     loadTraces();
   }, []);
+
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [amount, period, metric, userFilter, ursprungFilter]);
 
   // Creator per ärende, derived from the "har skapat ärendet" traces
   const creatorByArendeId = {};
@@ -103,7 +120,7 @@ export default function Tidslinje({ arenden }) {
 
   const arendeById = new Map(arenden.map((a) => [a.id, a]));
 
-  // Each event: { date, user, ursprung, value } — value is 1 for counts,
+  // Each event: { date, user, ursprung, value, arende } — value is 1 for counts,
   // the parsed price for sales volume.
   let events = [];
   if (metric === "registered" || metric === "volym") {
@@ -113,17 +130,24 @@ export default function Tidslinje({ arenden }) {
         date: a.datum ? new Date(a.datum) : null,
         user: creatorByArendeId[a.id] ?? null,
         ursprung: a.ursprung ?? null,
-        value: metric === "volym" ? interpretPrice(a.pris) : 1
+        value: metric === "volym" ? interpretPrice(a.pris) : 1,
+        arende: a,
       }));
   } else {
     events = traces
       .filter((t) => typeof t.body === "string" && t.body.includes("ändrade status till Stängt"))
-      .map((t) => ({
-        date: parseTraceDate(t.time),
-        user: parseUserFromTraceBody(t.body, " ändrade status till Stängt"),
-        ursprung: arendeById.get(t.arendeID)?.ursprung ?? null,
-        value: 1
-      }));
+      .map((t) => {
+        const arende = arendeById.get(t.arendeID);
+        if (!arende) return null;
+        return {
+          date: parseTraceDate(t.time),
+          user: parseUserFromTraceBody(t.body, " ändrade status till Stängt"),
+          ursprung: arende.ursprung ?? null,
+          value: 1,
+          arende,
+        };
+      })
+      .filter(Boolean);
   }
 
   events = events.filter((e) =>
@@ -171,13 +195,15 @@ export default function Tidslinje({ arenden }) {
 
   const rows = buckets.map((bucketStart, i) => {
     const bucketEnd = i === 0 ? new Date(8640000000000000) : buckets[i - 1];
-    const total = events
-      .filter((e) => e.date >= bucketStart && e.date < bucketEnd)
-      .reduce((sum, e) => sum + e.value, 0);
-    return { label: periodLabel(bucketStart, period), total };
+    const inBucket = events.filter((e) => e.date >= bucketStart && e.date < bucketEnd);
+    const total = inBucket.reduce((sum, e) => sum + e.value, 0);
+    const periodArenden = dedupeArenden(inBucket.map((e) => e.arende));
+    return { label: periodLabel(bucketStart, period), total, arenden: periodArenden };
   });
 
   const maxTotal = Math.max(1, ...rows.map((r) => r.total));
+  const safeIndex = rows.length ? Math.min(selectedIndex, rows.length - 1) : 0;
+  const selectedRow = rows[safeIndex] ?? { label: '', total: 0, arenden: [] };
 
   function formatTotal(total) {
     if (metric === "volym") {
@@ -237,16 +263,36 @@ export default function Tidslinje({ arenden }) {
         </label>
       </div>
       {metric === "volym" && <p className="tidslinje-note">Försäljningsvolym summerar tolkningsbara priser per registreringsdatum (LEGACY-ärenden exkluderas).</p>}
-      <div className="tidslinje-list">
-        {rows.map((row) => (
-          <div className="tidslinje-row" key={row.label}>
-            <span className="tidslinje-label">{row.label}:</span>
-            <span className="tidslinje-count">{formatTotal(row.total)}</span>
-            <div className="tidslinje-bar-track">
-              <div className="tidslinje-bar" style={{ width: `${(row.total / maxTotal) * 100}%` }}></div>
+      <div className="tidslinje-body">
+        <div className="tidslinje-list">
+          {rows.map((row, index) => (
+            <div
+              className={`tidslinje-row${index === safeIndex ? " tidslinje-row-selected" : ""}`}
+              key={row.label}
+              role="button"
+              tabIndex={0}
+              onClick={() => setSelectedIndex(index)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setSelectedIndex(index);
+                }
+              }}
+            >
+              <span className="tidslinje-label">{row.label}:</span>
+              <span className="tidslinje-count">{formatTotal(row.total)}</span>
+              <div className="tidslinje-bar-track">
+                <div className="tidslinje-bar" style={{ width: `${(row.total / maxTotal) * 100}%` }}></div>
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
+        <TidslinjePeriodDetail
+          arenden={selectedRow.arenden}
+          label={selectedRow.label}
+          setActiveTab={setActiveTab}
+          setActiveArende={setActiveArende}
+        />
       </div>
     </div>
   );
