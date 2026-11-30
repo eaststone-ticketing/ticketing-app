@@ -221,8 +221,17 @@ await db.exec(`
 await db.exec(`CREATE TABLE IF NOT EXISTS bilder (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     arendeID INTEGER,
-    key TEXT
+    key TEXT,
+    attr TEXT
 )`)
+
+try {
+  await db.exec(`ALTER TABLE bilder ADD COLUMN attr TEXT;`);
+} catch (err) {
+  if (!String(err.message).includes("duplicate column")) {
+    throw err;
+  }
+}
 
 await db.exec(`
   CREATE TABLE IF NOT EXISTS settings (
@@ -254,19 +263,21 @@ app.post("/api/upload-url", authenticateToken, async (req, res) => {
 });
 
 app.post("/bilder", authenticateToken, async (req, res) => {
-  const {arendeID, key} = req.body;
-  
+  const { arendeID, key, attr } = req.body;
+  const attrObj = attr && typeof attr === "object" && !Array.isArray(attr) ? attr : {};
+
   const result = await db.run(`
-    INSERT INTO bilder (arendeID, key)
-    VALUES( ?, ?)
-    `, [arendeID, key])
-  
+    INSERT INTO bilder (arendeID, key, attr)
+    VALUES( ?, ?, ?)
+    `, [arendeID, key, JSON.stringify(attrObj)])
+
   const newBild = {
     id: result.lastID,
     arendeID,
-    key
+    key,
+    attr: attrObj,
   };
-  
+
   res.json(newBild)
 })
 
@@ -498,7 +509,14 @@ app.get("/kyrkogardar", authenticateToken, async (req, res) => {
 })
 
 app.get("/bilder", authenticateToken, async (req, res) => {
-  const bilder = await db.all("SELECT * FROM bilder")
+  const rows = await db.all("SELECT * FROM bilder");
+  const bilder = rows.map((row) => {
+    const attr = parseJsonColumn(row.attr, {});
+    return {
+      ...row,
+      attr: attr && typeof attr === "object" && !Array.isArray(attr) ? attr : {},
+    };
+  });
   res.json(bilder);
 })
 
@@ -972,6 +990,28 @@ app.put("/stenObjekt/:id", authenticateToken, async (req, res) => {
   }
 })
 
+app.put("/bilder/:id", authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const attr = req.body.attr ?? req.body;
+
+  try {
+    await db.run(
+      `UPDATE bilder
+      SET attr = ?
+      WHERE id = ?`,
+      [JSON.stringify(attr), id]
+    );
+    res.json({
+      id: Number(id),
+      attr,
+      message: `Bild with ID ${id} updated successfully`,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to update bild" });
+  }
+})
+
 
 
 app.put("/users/:id", authenticateToken, async (req, res) => {
@@ -1235,23 +1275,26 @@ app.post("/refresh-token", async (req, res) => {
 
 app.get("/alter-table", async (req, res) => {
   try {
-    let added = false;
-    let skipped = false;
+    const results = {};
 
-    try {
-      await db.exec(`ALTER TABLE arenden ADD COLUMN attr TEXT;`);
-      added = true;
-    } catch (err) {
-      if (String(err.message).includes("duplicate column")) {
-        skipped = true;
-      } else {
-        throw err;
+    async function addAttrColumn(table) {
+      try {
+        await db.exec(`ALTER TABLE ${table} ADD COLUMN attr TEXT;`);
+        results[table] = { added: true, skipped: false };
+      } catch (err) {
+        if (String(err.message).includes("duplicate column")) {
+          results[table] = { added: false, skipped: true };
+        } else {
+          throw err;
+        }
       }
     }
 
-    const message = { added, skipped };
-    console.log("alter-table:", message);
-    res.status(200).json(message);
+    await addAttrColumn("arenden");
+    await addAttrColumn("bilder");
+
+    console.log("alter-table:", results);
+    res.status(200).json(results);
   } catch (err) {
     console.error("Error altering table:", err.message);
     res.status(500).json({ error: "Failed to alter table", details: err.message });
