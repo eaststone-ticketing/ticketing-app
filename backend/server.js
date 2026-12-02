@@ -218,6 +218,13 @@ await db.exec(`
   );
 `);
 
+await db.exec(`
+  CREATE TABLE IF NOT EXISTS tillbehor (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    attr TEXT
+  );
+`);
+
 await db.exec(`CREATE TABLE IF NOT EXISTS bilder (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     arendeID INTEGER,
@@ -498,6 +505,19 @@ app.post("/stenObjekt", authenticateToken, async (req, res) => {
   });
 })
 
+app.post("/tillbehor", authenticateToken, async (req, res) => {
+  const attr = req.body.attr ?? req.body;
+  const attrJson = JSON.stringify(attr);
+  const result = await db.run(
+    `INSERT INTO tillbehor(attr) VALUES(?)`,
+    [attrJson]
+  );
+  res.json({
+    id: result.lastID,
+    attr,
+  });
+})
+
 app.get("/kyrkogardar", authenticateToken, async (req, res) => {
     const rows =  await db.all("SELECT * FROM kyrkogardar");
 
@@ -617,6 +637,15 @@ app.get("/stenObjekt", authenticateToken, async (req, res) => {
     attr: typeof row.attr === "string" ? JSON.parse(row.attr || "{}") : (row.attr || {}),
   }));
   res.json(stenObjekt);
+})
+
+app.get("/tillbehor", authenticateToken, async (req, res) => {
+  const rows = await db.all("SELECT * FROM tillbehor");
+  const tillbehor = rows.map((row) => ({
+    ...row,
+    attr: typeof row.attr === "string" ? JSON.parse(row.attr || "{}") : (row.attr || {}),
+  }));
+  res.json(tillbehor);
 })
 
 /** Parse a settings row value column into an object. */
@@ -779,6 +808,14 @@ app.delete("/stenObjekt/:id", authenticateToken, async (req, res) => {
   await db.run("DELETE FROM stenObjekt WHERE id = ?", id);
 
   res.json({ message: `StenObjekt with ID ${id} deleted` });
+})
+
+app.delete("/tillbehor/:id", authenticateToken, async (req, res) => {
+  const { id } = req.params;
+
+  await db.run("DELETE FROM tillbehor WHERE id = ?", id);
+
+  res.json({ message: `Tillbehor with ID ${id} deleted` });
 })
 
 app.put("/kyrkogardar/:id", authenticateToken, async (req, res) => {
@@ -987,6 +1024,28 @@ app.put("/stenObjekt/:id", authenticateToken, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to update stenObjekt" });
+  }
+})
+
+app.put("/tillbehor/:id", authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const attr = req.body.attr ?? req.body;
+
+  try {
+    await db.run(
+      `UPDATE tillbehor
+      SET attr = ?
+      WHERE id = ?`,
+      [JSON.stringify(attr), id]
+    );
+    res.json({
+      id: Number(id),
+      attr,
+      message: `Tillbehor with ID ${id} updated successfully`,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to update tillbehor" });
   }
 })
 
