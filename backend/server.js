@@ -20,6 +20,7 @@ import {
   normalizeArendeTypToIds,
   tokenToTypeId,
 } from "./Helpers/arendeTypIds.js";
+import { sendMail } from "./mail.js";
 
 const API_URL = process.env.API_URL || "http://localhost:3000";
 
@@ -1391,6 +1392,31 @@ app.get("/backup/database", authenticateToken, async (req, res) => {
   }
 });
 
+
+app.post("/arenden/:id/say-hi", authenticateToken, async (req, res) => {
+  try {
+    const arende = await db.get("SELECT * FROM arenden WHERE id = ?", [req.params.id]);
+    if (!arende) {
+      return res.status(404).json({ error: "Ärende not found" });
+    }
+
+    const to = (arende.email || "").trim();
+    if (!to) {
+      return res.status(400).json({ error: "Ärendet saknar e-postadress" });
+    }
+
+    await sendMail({
+      to,
+      subject: `Test: Say hi – ärende #${arende.id}`,
+      text: "Hi",
+    });
+
+    res.json({ ok: true, to });
+  } catch (err) {
+    console.error("say-hi email failed", err);
+    res.status(500).json({ error: err.message || "Failed to send email" });
+  }
+});
 
 const PORT = process.env.PORT || 5000;
 try {
