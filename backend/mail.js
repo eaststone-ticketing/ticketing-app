@@ -1,5 +1,11 @@
 import { Resend } from 'resend';
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function isValidEmail(value) {
+  return typeof value === 'string' && EMAIL_RE.test(value.trim());
+}
+
 function getResend() {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
@@ -27,6 +33,13 @@ function toResendAttachments(attachments) {
 export async function sendMail({ to, subject, text, html, attachments }) {
   if (!to) throw new Error('Missing recipient email');
 
+  const recipients = (Array.isArray(to) ? to : [to]).map((e) => String(e).trim());
+  for (const email of recipients) {
+    if (!isValidEmail(email)) {
+      throw new Error(`Invalid email address: ${email}`);
+    }
+  }
+
   const from =
     process.env.RESEND_FROM ||
     process.env.SMTP_FROM ||
@@ -35,7 +48,7 @@ export async function sendMail({ to, subject, text, html, attachments }) {
   const resend = getResend();
   const { data, error } = await resend.emails.send({
     from,
-    to: Array.isArray(to) ? to : [to],
+    to: recipients,
     subject,
     text,
     html: html || undefined,

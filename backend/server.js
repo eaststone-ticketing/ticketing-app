@@ -7,26 +7,28 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import 'dotenv/config'; 
 import fs from "fs";
-import { PDFDocument, PDFName, PDFBool } from "pdf-lib";
-import path from "path";
-import { fileURLToPath } from "url";
 import cookieParser from 'cookie-parser';
-import { PutObjectCommand } from "@aws-sdk/client-s3";
+import { PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { r2 } from "./R2Client.js";
-import getTypes from "./Helpers/getTypes.js";
 import {
-  hasTypeId,
   normalizeArendeTypToIds,
-  tokenToTypeId,
 } from "./Helpers/arendeTypIds.js";
-import { sendMail } from "./mail.js";
+import { sendMail, isValidEmail } from "./mail.js";
+import {
+  buildArendePdf,
+  dropFirstPage,
+  mergePdfs,
+  isStockholmKyrkogard,
+} from "./Helpers/buildArendePdf.js";
+import { sendSigningRateLimit } from "./Helpers/rateLimits.js";
 
 const API_URL = process.env.API_URL || "http://localhost:3000";
 
 const R2_BUCKET = "ticketing-images"
 
 const app = express();
+app.set("trust proxy", 1);
 app.use(cors({
   origin: [`${API_URL}`, "http://localhost:3000", "http://localhost:5173"],
   methods: ["GET","POST","PUT","DELETE"],
@@ -1094,217 +1096,14 @@ app.put("/users/:id", authenticateToken, async (req, res) => {
 
 app.get("/arendepdf/:arendeId", authenticateToken, async (req, res) => {
   try {
-    const __filename = fileURLToPath(import.meta.url);
-    const __dirname = path.dirname(__filename);
-
     const { arendeId } = req.params;
+    const includeComments = req.query.includeComments !== "0" && req.query.includeComments !== "false";
+    const { pdfBytes, arende } = await buildArendePdf(db, arendeId, {
+      asType: req.query.asType,
+      includeComments,
+    });
 
-    //Get comment data from DB
-    let commentString
-    const comments = await db.all("SELECT * FROM kommentarer WHERE arendeID = ?", [arendeId])
-    if (!comments || comments.length === 0){
-      console.log("Inga kommentarer")
-      commentString = " "
-    } else {
-      commentString = comments.length > 1 ? comments.map(c => c.innehall).join(", ") : comments[0].innehall ?? "";
-      console.log(commentString)
-    }
-
-    // Get arende data from DB
-    const arende = await db.get("SELECT * FROM arenden WHERE id = ?", [arendeId]);
-    
-    if (!arende) {
-      return res.status(404).json({ error: "Ärende not found" });
-    }
-
-    // Optional override: fill as if this ticket were ny-sten (does not change DB)
-    const asTypeRaw = req.query.asType
-    const effectiveIsNySten =
-      asTypeRaw != null && String(asTypeRaw) !== ''
-        ? tokenToTypeId(asTypeRaw) === 'ny-sten'
-        : hasTypeId(arende.arendeTyp, 'ny-sten')
-    const hasNyinskription = hasTypeId(arende.arendeTyp, 'nyinskription')
-    const hasStabilisering = hasTypeId(arende.arendeTyp, 'stabilisering')
-    const hasRengöring = hasTypeId(arende.arendeTyp, 'rengoring')
-
-    let formName;
-  
-    const kyrkogardar_stockholm = [
-      "Skogskyrkogården", 
-      "Norra Begravningsplatsen", 
-      "Råcksta Begravningsplats", 
-      "Spånga Kyrkogård",
-      "Västberga begravningsplats",
-      "Bromma Kyrkogård",
-      "Hässelby begravningsplats",
-      "Brännkyrka kyrkogård",
-      "Sandsborgs kyrkogård",
-      "Galärvarvet",
-      "Strandkyrkogården",
-      "Järva begravningsplats"
-    ];
-    if (effectiveIsNySten && !kyrkogardar_stockholm.includes(arende.kyrkogard) && arende.kyrkogard !== "AAA") {
-      formName = "form.pdf"
-      console.log(arende.kyrkogard);
-    } else if (kyrkogardar_stockholm.includes(arende.kyrkogard) && effectiveIsNySten){
-      formName = "form_sthlm_new1.pdf"  
-      console.log(arende.kyrkogard);
-    } 
-    else
-      {
-      formName = "form_ovrigt.pdf"
-      console.log(arende.kyrkogard);
-    }
-
-    // Define the template path
-    const templatePath = path.join(__dirname, "templates", formName);
-
-    // Log template path
-    console.log("Template Path:", templatePath);
-
-    // Check if the file exists
-    if (!fs.existsSync(templatePath)) {
-      console.error("Template not found at path:", templatePath);
-      return res.status(404).json({ error: "Template not found" });
-    }
-
-    // Read the PDF file
-    let pdfBytes;
-    try {
-      pdfBytes = fs.readFileSync(templatePath);
-      console.log("PDF file read successfully.");
-    } catch (err) {
-      console.error("Error reading PDF file:", err);
-      return res.status(500).json({ error: "Failed to read PDF template" });
-    }
-
-    // Load the PDF document
-    let pdfDoc;
-    try {
-      pdfDoc = await PDFDocument.load(pdfBytes);
-      console.log("PDF loaded successfully.");
-    } catch (err) {
-      console.error("Error loading PDF document:", err);
-      return res.status(500).json({ error: "Failed to load PDF document" });
-    }
-
-    // Get form from the PDF
-    const form = pdfDoc.getForm();
-    console.log("PDF FIELDS:", form.getFields().map(f => f.getName()));
-
-    if (effectiveIsNySten){
-    // Fill in the form fields
-    form.getTextField("Avlidnes_Namn").setText(arende.avlidenNamn || "");
-    form.getTextField("Bestallarens_Namn").setText(arende.bestallare || "");
-    form.getTextField("Adress").setText(arende.adress || "");
-    form.getTextField("Postadress").setText(arende.ort || "");
-    form.getTextField("Post Nr").setText(arende.postnummer || "");
-    form.getTextField("Material").setText(arende.material || "");
-    form.getTextField("Totalpris").setText(arende.pris || " ");
-    form.getTextField("Tillbehor").setText(arende.tillbehor || "");
-    form.getTextField("Fodelsedatum").setText(arende.fodelseDatum || "");
-    form.getTextField("Dodsdatum").setText(arende.dodsDatum || "");
-    form.getTextField("Model").setText(arende.modell || "");
-    form.getTextField("Typsnitt").setText(arende.typsnitt || "");
-    form.getTextField("Farg_Teckensnitt").setText(arende.farg || "");
-    form.getTextField("Dekor").setText(arende.dekor || "");
-    form.getTextField("Ev_Antal_Platser_For_Ytterligare_Namn").setText(arende.platsForFlerNamn || "");
-    form.getTextField("Minnesord").setText(arende.minnesord || "");
-    form.getTextField("Framsida").setText(arende.framsida || "");
-    form.getTextField("Kanter").setText(arende.kanter || "");
-    form.getTextField("Telefon").setText(arende.tel || "");
-    form.getTextField("Epost").setText(arende.email || "");
-    form.getTextField("Kyrkogard").setText(arende.kyrkogard || "");
-    form.getTextField("Kvarter").setText(arende.kvarter || "");
-    form.getTextField("Platsnummer").setText(arende.gravnummer || "");
-    if (formName !== "form_sthlm.pdf" && formName !== "form_sthlm_new1.pdf"){
-    form.getTextField("Beskriva socklen").setText(arende.sockelBearbetning || "");
-    form.getTextField("Kvarter_Platsnummer").setText(arende.beteckning || "");
-    form.getTextField("Text3").setText(commentString || "");
-    }
-    if (formName === "form_sthlm.pdf"){
-      form.getTextField("Ovrigt").setText(commentString || "");
-    }
-    form.getTextField("Datum").setText(arende.datum || "");
-    form.getTextField("Gravrattsinnehavare").setText(arende.gravrattsinnehavare || ""); 
-
-
-    if (arende.sockel) form.getCheckBox("Check Box16").check();
-    if (arende.staende) form.getCheckBox("Check Box18").check();
-    if (!arende.staende) form.getCheckBox("Check Box19").check();
-    if (arende.GRO) form.getCheckBox("Check Box20").check();
-    if (arende.fakturaTillDodsbo) form.getCheckBox("Check Box10").check();
-    if (arende.forsankt === "Försänkt") form.getCheckBox("Check Box23").check();
-    if (arende.forsankt === "Förhöjd") form.getCheckBox("Check Box24").check();
-    
-    if (formName === "form_sthlm_new1.pdf"){
-      form.getTextField("Postnummer och postadress").setText(`${arende.postnummer} ${arende.ort}`);
-      form.getTextField("Gravanordningens beskaffenhet").setText(`${arende.staende === 1 ? "Stående" : ""}`);
-      form.getTextField("Kanter_och_baksida").setText(`Sidor: ${arende.kanter} Baksida: ${arende.framsida}`);
-      form.getTextField("Typsnitt m.m").setText(`${arende.farg ?? ""} ${arende.typsnitt ?? ""} ${!arende.forsankt ? "" : arende.forsankt == "Förhöjd/Försänkt" ?  "Försänkt"  : arende.forsankt}`)
-    }
-    }
-
-    else {
-      form.getTextField("Avlidnes_Namn").setText(arende.avlidenNamn || "");
-      form.getTextField("Fodelsedatum").setText(arende.fodelseDatum || "");
-      form.getTextField("Dodsdatum").setText(arende.dodsDatum || "");
-      form.getTextField("Bestallarens_Namn").setText(arende.bestallare || "");
-      form.getTextField("Adress").setText(arende.adress || "");
-      form.getTextField("Postadress").setText(arende.ort || "");
-      form.getTextField("Post Nr").setText(arende.postnummer || "");
-      form.getTextField("Telefon").setText(arende.tel || "");
-      form.getTextField("Epost").setText(arende.email || "");
-      form.getTextField("Kyrkogard").setText(arende.kyrkogard || "");
-      form.getTextField("Kvarter").setText(arende.kvarter || "");
-      form.getTextField("Platsnummer").setText(arende.gravnummer || "");
-      form.getTextField("Typsnitt").setText(arende.typsnitt || "");
-      form.getTextField("Farg_Teckensnitt").setText(arende.farg || "");
-      form.getTextField("Material").setText(arende.material || "")
-      form.getTextField("Nuvarande text").setText(arende.nuvarandeText || "");
-      form.getTextField("Dekor").setText(arende.dekor || "");
-      form.getTextField("Tillbehor").setText(arende.tillbehor || "");
-      form.getTextField("Totalpris").setText(arende.pris || " ");
-      form.getTextField("Datum").setText(arende.datum || "");
-      form.getTextField("Gravrattsinnehavare").setText(arende.gravrattsinnehavare || ""); 
-      form.getTextField("Text3").setText(commentString || "");
-
-      //Handle checkboxes
-      if (arende.fakturaTillDodsbo) form.getCheckBox("Check Box10").check();
-      if (arende.GRO) form.getCheckBox("Check Box20").check();
-
-      if (hasNyinskription) form.getCheckBox("Check Box18").check();
-      if (hasRengöring) form.getCheckBox("Check Box5").check();
-      if (hasStabilisering) form.getCheckBox("Check Box6").check();
-      if (hasTypeId(arende.arendeTyp, 'forgyllning') || getTypes(arende.arendeTyp).includes('Förgyllning')) {
-        form.getCheckBox("Check Box7").check();
-      }
-
-      if (arende.forsankt === "Försänkt") form.getCheckBox("Check Box23").check();
-      if (arende.forsankt === "Förhöjd") form.getCheckBox("Check Box24").check();
-    }
-    // Keep Unicode (č, ć, etc.) in field values. Default Helvetica appearances
-    // only support WinAnsi and would throw / replace these characters.
-    // NeedAppearances asks the PDF viewer to redraw fields with a capable font.
-    form.acroForm.dict.set(PDFName.of("NeedAppearances"), PDFBool.True);
-
-    // Save the filled PDF
-    let filledPdfBytes;
-    try {
-      filledPdfBytes = await pdfDoc.save({ updateFieldAppearances: false });
-      console.log("PDF saved successfully.");
-    } catch (err) {
-      console.error("Error saving PDF:", err);
-      return res.status(500).json({ error: "Failed to save filled PDF" });
-    }
-
-     // Set response headers for PDF download
     const raw = (arende.avlidenNamn ?? "arende").normalize("NFC");
-
-    const fallback = raw
-      .replace(/[^\x20-\x7E]/g, "_")
-      .replace(/["\\]/g, "_");
-
     const encoded = encodeURIComponent(raw + ".pdf");
 
     res.setHeader("Content-Type", "application/pdf");
@@ -1312,13 +1111,11 @@ app.get("/arendepdf/:arendeId", authenticateToken, async (req, res) => {
       "Content-Disposition",
       `attachment; filename="file.pdf"; filename*=UTF-8''${encoded}`
     );
-    
-    // Send the PDF as response
-    res.send(Buffer.from(filledPdfBytes));
-
+    res.send(Buffer.from(pdfBytes));
   } catch (err) {
     console.error("General error:", err);
-    res.status(500).json({ error: "Could not generate PDF" });
+    const status = err.status || 500;
+    res.status(status).json({ error: err.message || "Could not generate PDF" });
   }
 });
 
@@ -1393,30 +1190,92 @@ app.get("/backup/database", authenticateToken, async (req, res) => {
 });
 
 
-app.post("/arenden/:id/say-hi", authenticateToken, async (req, res) => {
-  try {
-    const arende = await db.get("SELECT * FROM arenden WHERE id = ?", [req.params.id]);
-    if (!arende) {
-      return res.status(404).json({ error: "Ärende not found" });
+app.post(
+  "/arenden/:id/send-signing",
+  authenticateToken,
+  sendSigningRateLimit,
+  async (req, res) => {
+    try {
+      const arendeId = req.params.id;
+      const {
+        includeComments = false,
+        subject: subjectRaw,
+        body: bodyRaw,
+        skissBildId,
+      } = req.body || {};
+
+      const arende = await db.get("SELECT * FROM arenden WHERE id = ?", [arendeId]);
+      if (!arende) {
+        return res.status(404).json({ error: "Ärende not found" });
+      }
+
+      const customerEmail = (arende.email || "").trim();
+      if (!customerEmail) {
+        return res.status(400).json({ error: "Ärendet saknar e-postadress" });
+      }
+      if (!isValidEmail(customerEmail)) {
+        return res.status(400).json({ error: "Ärendets e-postadress är ogiltig" });
+      }
+
+      if (!skissBildId) {
+        return res.status(400).json({ error: "Skiss saknas" });
+      }
+
+      const skissBild = await db.get("SELECT * FROM bilder WHERE id = ?", [skissBildId]);
+      if (!skissBild || Number(skissBild.arendeID) !== Number(arendeId)) {
+        return res.status(400).json({ error: "Ogiltig skiss för detta ärende" });
+      }
+      if (!String(skissBild.key || "").toLowerCase().endsWith(".pdf")) {
+        return res.status(400).json({ error: "Skissen måste vara en PDF" });
+      }
+
+      const to = `${customerEmail}.sign.esms.nu`;
+      const defaultSubject = `Signering ansökan - ${arende.avlidenNamn || ""} - ${arende.kyrkogard || ""}`;
+      const subject = (subjectRaw || "").trim() || defaultSubject;
+      const body = (bodyRaw || "").trim();
+      if (!body) {
+        return res.status(400).json({ error: "Meddelandetext saknas" });
+      }
+
+      let { pdfBytes, isStockholm } = await buildArendePdf(db, arendeId, {
+        includeComments: Boolean(includeComments),
+      });
+
+      if (isStockholm || isStockholmKyrkogard(arende.kyrkogard)) {
+        pdfBytes = await dropFirstPage(pdfBytes);
+      }
+
+      const skissObj = await r2.send(
+        new GetObjectCommand({
+          Bucket: R2_BUCKET,
+          Key: skissBild.key,
+        })
+      );
+      const skissBytes = Buffer.from(await skissObj.Body.transformToByteArray());
+
+      const mergedBytes = await mergePdfs(pdfBytes, skissBytes);
+
+      await sendMail({
+        to,
+        subject,
+        text: body,
+        attachments: [
+          {
+            filename: `ansokan-${arende.id}.pdf`,
+            content: Buffer.from(mergedBytes),
+            contentType: "application/pdf",
+          },
+        ],
+      });
+
+      res.json({ ok: true, to });
+    } catch (err) {
+      console.error("send-signing email failed", err);
+      const status = err.status || 500;
+      res.status(status).json({ error: err.message || "Failed to send email" });
     }
-
-    const to = (arende.email || "").trim();
-    if (!to) {
-      return res.status(400).json({ error: "Ärendet saknar e-postadress" });
-    }
-
-    await sendMail({
-      to,
-      subject: `Hej`,
-      text: "Hej",
-    });
-
-    res.json({ ok: true, to });
-  } catch (err) {
-    console.error("say-hi email failed", err);
-    res.status(500).json({ error: err.message || "Failed to send email" });
   }
-});
+);
 
 const PORT = process.env.PORT || 5000;
 try {
