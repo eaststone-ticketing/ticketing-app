@@ -1407,8 +1407,8 @@ app.post("/arenden/:id/say-hi", authenticateToken, async (req, res) => {
 
     await sendMail({
       to,
-      subject: `Test: Say hi – ärende #${arende.id}`,
-      text: "Hi",
+      subject: `Hej`,
+      text: "Hej",
     });
 
     res.json({ ok: true, to });
