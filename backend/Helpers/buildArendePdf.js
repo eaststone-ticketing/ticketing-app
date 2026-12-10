@@ -27,11 +27,27 @@ export function isStockholmKyrkogard(namn) {
   return KYRKOGARDAR_STOCKHOLM.includes(namn);
 }
 
+function setTextIfPresent(form, name, value) {
+  try {
+    form.getTextField(name).setText(String(value ?? ""));
+  } catch {
+    // Field missing on this template (e.g. Stockholm vs standard)
+  }
+}
+
+function checkIfPresent(form, name) {
+  try {
+    form.getCheckBox(name).check();
+  } catch {
+    // Checkbox missing on this template
+  }
+}
+
 /**
  * Fill the ärende PDF template.
  * @returns {{ pdfBytes: Uint8Array, formName: string, isStockholm: boolean }}
  */
-export async function buildArendePdf(db, arendeId, { asType, includeComments = true } = {}) {
+export async function buildArendePdf(db, arendeId, { asType, includeComments = true, dropCoverPage = false } = {}) {
   const comments = await db.all("SELECT * FROM kommentarer WHERE arendeID = ?", [arendeId]);
   let commentString = " ";
   if (includeComments && comments?.length) {
@@ -80,95 +96,102 @@ export async function buildArendePdf(db, arendeId, { asType, includeComments = t
   const form = pdfDoc.getForm();
 
   if (effectiveIsNySten) {
-    form.getTextField("Avlidnes_Namn").setText(arende.avlidenNamn || "");
-    form.getTextField("Bestallarens_Namn").setText(arende.bestallare || "");
-    form.getTextField("Adress").setText(arende.adress || "");
-    form.getTextField("Postadress").setText(arende.ort || "");
-    form.getTextField("Post Nr").setText(arende.postnummer || "");
-    form.getTextField("Material").setText(arende.material || "");
-    form.getTextField("Totalpris").setText(arende.pris || " ");
-    form.getTextField("Tillbehor").setText(arende.tillbehor || "");
-    form.getTextField("Fodelsedatum").setText(arende.fodelseDatum || "");
-    form.getTextField("Dodsdatum").setText(arende.dodsDatum || "");
-    form.getTextField("Model").setText(arende.modell || "");
-    form.getTextField("Typsnitt").setText(arende.typsnitt || "");
-    form.getTextField("Farg_Teckensnitt").setText(arende.farg || "");
-    form.getTextField("Dekor").setText(arende.dekor || "");
-    form.getTextField("Ev_Antal_Platser_For_Ytterligare_Namn").setText(arende.platsForFlerNamn || "");
-    form.getTextField("Minnesord").setText(arende.minnesord || "");
-    form.getTextField("Framsida").setText(arende.framsida || "");
-    form.getTextField("Kanter").setText(arende.kanter || "");
-    form.getTextField("Telefon").setText(arende.tel || "");
-    form.getTextField("Epost").setText(arende.email || "");
-    form.getTextField("Kyrkogard").setText(arende.kyrkogard || "");
-    form.getTextField("Kvarter").setText(arende.kvarter || "");
-    form.getTextField("Platsnummer").setText(arende.gravnummer || "");
+    setTextIfPresent(form, "Avlidnes_Namn", arende.avlidenNamn || "");
+    setTextIfPresent(form, "Bestallarens_Namn", arende.bestallare || "");
+    setTextIfPresent(form, "Adress", arende.adress || "");
+    setTextIfPresent(form, "Postadress", arende.ort || "");
+    setTextIfPresent(form, "Post Nr", arende.postnummer || "");
+    setTextIfPresent(form, "Material", arende.material || "");
+    setTextIfPresent(form, "Totalpris", arende.pris || " ");
+    setTextIfPresent(form, "Tillbehor", arende.tillbehor || "");
+    setTextIfPresent(form, "Fodelsedatum", arende.fodelseDatum || "");
+    setTextIfPresent(form, "Dodsdatum", arende.dodsDatum || "");
+    setTextIfPresent(form, "Model", arende.modell || "");
+    setTextIfPresent(form, "Typsnitt", arende.typsnitt || "");
+    setTextIfPresent(form, "Farg_Teckensnitt", arende.farg || "");
+    setTextIfPresent(form, "Dekor", arende.dekor || "");
+    setTextIfPresent(form, "Ev_Antal_Platser_For_Ytterligare_Namn", arende.platsForFlerNamn || "");
+    setTextIfPresent(form, "Minnesord", arende.minnesord || "");
+    setTextIfPresent(form, "Framsida", arende.framsida || "");
+    setTextIfPresent(form, "Kanter", arende.kanter || "");
+    setTextIfPresent(form, "Telefon", arende.tel || "");
+    setTextIfPresent(form, "Epost", arende.email || "");
+    setTextIfPresent(form, "Kyrkogard", arende.kyrkogard || "");
+    setTextIfPresent(form, "Kvarter", arende.kvarter || "");
+    setTextIfPresent(form, "Platsnummer", arende.gravnummer || "");
     if (formName !== "form_sthlm.pdf" && formName !== "form_sthlm_new1.pdf") {
-      form.getTextField("Beskriva socklen").setText(arende.sockelBearbetning || "");
-      form.getTextField("Kvarter_Platsnummer").setText(arende.beteckning || "");
-      form.getTextField("Text3").setText(commentString || "");
+      setTextIfPresent(form, "Beskriva socklen", arende.sockelBearbetning || "");
+      setTextIfPresent(form, "Kvarter_Platsnummer", arende.beteckning || "");
+      setTextIfPresent(form, "Text3", commentString || "");
     }
     if (formName === "form_sthlm.pdf") {
-      form.getTextField("Ovrigt").setText(commentString || "");
+      setTextIfPresent(form, "Ovrigt", commentString || "");
     }
-    form.getTextField("Datum").setText(arende.datum || "");
-    form.getTextField("Gravrattsinnehavare").setText(arende.gravrattsinnehavare || "");
+    setTextIfPresent(form, "Datum", arende.datum || "");
+    setTextIfPresent(form, "Gravrattsinnehavare", arende.gravrattsinnehavare || "");
 
-    if (arende.sockel) form.getCheckBox("Check Box16").check();
-    if (arende.staende) form.getCheckBox("Check Box18").check();
-    if (!arende.staende) form.getCheckBox("Check Box19").check();
-    if (arende.GRO) form.getCheckBox("Check Box20").check();
-    if (arende.fakturaTillDodsbo) form.getCheckBox("Check Box10").check();
-    if (arende.forsankt === "Försänkt") form.getCheckBox("Check Box23").check();
-    if (arende.forsankt === "Förhöjd") form.getCheckBox("Check Box24").check();
+    if (arende.sockel) checkIfPresent(form, "Check Box16");
+    if (arende.staende) checkIfPresent(form, "Check Box18");
+    if (!arende.staende) checkIfPresent(form, "Check Box19");
+    if (arende.GRO) checkIfPresent(form, "Check Box20");
+    if (arende.fakturaTillDodsbo) checkIfPresent(form, "Check Box10");
+    if (arende.forsankt === "Försänkt") checkIfPresent(form, "Check Box23");
+    if (arende.forsankt === "Förhöjd") checkIfPresent(form, "Check Box24");
 
     if (formName === "form_sthlm_new1.pdf") {
-      form.getTextField("Postnummer och postadress").setText(`${arende.postnummer} ${arende.ort}`);
-      form.getTextField("Gravanordningens beskaffenhet").setText(`${arende.staende === 1 ? "Stående" : ""}`);
-      form.getTextField("Kanter_och_baksida").setText(`Sidor: ${arende.kanter} Baksida: ${arende.framsida}`);
-      form.getTextField("Typsnitt m.m").setText(
+      setTextIfPresent(form, "Postnummer och postadress", `${arende.postnummer} ${arende.ort}`);
+      setTextIfPresent(form, "Gravanordningens beskaffenhet", `${arende.staende === 1 ? "Stående" : ""}`);
+      setTextIfPresent(form, "Kanter_och_baksida", `Sidor: ${arende.kanter} Baksida: ${arende.framsida}`);
+      setTextIfPresent(
+        form,
+        "Typsnitt m.m",
         `${arende.farg ?? ""} ${arende.typsnitt ?? ""} ${!arende.forsankt ? "" : arende.forsankt == "Förhöjd/Försänkt" ? "Försänkt" : arende.forsankt}`
       );
     }
   } else {
-    form.getTextField("Avlidnes_Namn").setText(arende.avlidenNamn || "");
-    form.getTextField("Fodelsedatum").setText(arende.fodelseDatum || "");
-    form.getTextField("Dodsdatum").setText(arende.dodsDatum || "");
-    form.getTextField("Bestallarens_Namn").setText(arende.bestallare || "");
-    form.getTextField("Adress").setText(arende.adress || "");
-    form.getTextField("Postadress").setText(arende.ort || "");
-    form.getTextField("Post Nr").setText(arende.postnummer || "");
-    form.getTextField("Telefon").setText(arende.tel || "");
-    form.getTextField("Epost").setText(arende.email || "");
-    form.getTextField("Kyrkogard").setText(arende.kyrkogard || "");
-    form.getTextField("Kvarter").setText(arende.kvarter || "");
-    form.getTextField("Platsnummer").setText(arende.gravnummer || "");
-    form.getTextField("Typsnitt").setText(arende.typsnitt || "");
-    form.getTextField("Farg_Teckensnitt").setText(arende.farg || "");
-    form.getTextField("Material").setText(arende.material || "");
-    form.getTextField("Nuvarande text").setText(arende.nuvarandeText || "");
-    form.getTextField("Dekor").setText(arende.dekor || "");
-    form.getTextField("Tillbehor").setText(arende.tillbehor || "");
-    form.getTextField("Totalpris").setText(arende.pris || " ");
-    form.getTextField("Datum").setText(arende.datum || "");
-    form.getTextField("Gravrattsinnehavare").setText(arende.gravrattsinnehavare || "");
-    form.getTextField("Text3").setText(commentString || "");
+    setTextIfPresent(form, "Avlidnes_Namn", arende.avlidenNamn || "");
+    setTextIfPresent(form, "Fodelsedatum", arende.fodelseDatum || "");
+    setTextIfPresent(form, "Dodsdatum", arende.dodsDatum || "");
+    setTextIfPresent(form, "Bestallarens_Namn", arende.bestallare || "");
+    setTextIfPresent(form, "Adress", arende.adress || "");
+    setTextIfPresent(form, "Postadress", arende.ort || "");
+    setTextIfPresent(form, "Post Nr", arende.postnummer || "");
+    setTextIfPresent(form, "Telefon", arende.tel || "");
+    setTextIfPresent(form, "Epost", arende.email || "");
+    setTextIfPresent(form, "Kyrkogard", arende.kyrkogard || "");
+    setTextIfPresent(form, "Kvarter", arende.kvarter || "");
+    setTextIfPresent(form, "Platsnummer", arende.gravnummer || "");
+    setTextIfPresent(form, "Typsnitt", arende.typsnitt || "");
+    setTextIfPresent(form, "Farg_Teckensnitt", arende.farg || "");
+    setTextIfPresent(form, "Material", arende.material || "");
+    setTextIfPresent(form, "Nuvarande text", arende.nuvarandeText || "");
+    setTextIfPresent(form, "Dekor", arende.dekor || "");
+    setTextIfPresent(form, "Tillbehor", arende.tillbehor || "");
+    setTextIfPresent(form, "Totalpris", arende.pris || " ");
+    setTextIfPresent(form, "Datum", arende.datum || "");
+    setTextIfPresent(form, "Gravrattsinnehavare", arende.gravrattsinnehavare || "");
+    setTextIfPresent(form, "Text3", commentString || "");
 
-    if (arende.fakturaTillDodsbo) form.getCheckBox("Check Box10").check();
-    if (arende.GRO) form.getCheckBox("Check Box20").check();
+    if (arende.fakturaTillDodsbo) checkIfPresent(form, "Check Box10");
+    if (arende.GRO) checkIfPresent(form, "Check Box20");
 
-    if (hasNyinskription) form.getCheckBox("Check Box18").check();
-    if (hasRengöring) form.getCheckBox("Check Box5").check();
-    if (hasStabilisering) form.getCheckBox("Check Box6").check();
+    if (hasNyinskription) checkIfPresent(form, "Check Box18");
+    if (hasRengöring) checkIfPresent(form, "Check Box5");
+    if (hasStabilisering) checkIfPresent(form, "Check Box6");
     if (hasTypeId(arende.arendeTyp, "forgyllning") || getTypes(arende.arendeTyp).includes("Förgyllning")) {
-      form.getCheckBox("Check Box7").check();
+      checkIfPresent(form, "Check Box7");
     }
 
-    if (arende.forsankt === "Försänkt") form.getCheckBox("Check Box23").check();
-    if (arende.forsankt === "Förhöjd") form.getCheckBox("Check Box24").check();
+    if (arende.forsankt === "Försänkt") checkIfPresent(form, "Check Box23");
+    if (arende.forsankt === "Förhöjd") checkIfPresent(form, "Check Box24");
   }
 
   form.acroForm.dict.set(PDFName.of("NeedAppearances"), PDFBool.True);
+
+  // Drop Stockholm cover page after fields are filled, before save.
+  if (dropCoverPage && pdfDoc.getPageCount() > 1) {
+    pdfDoc.removePage(0);
+  }
 
   const filledPdfBytes = await pdfDoc.save({ updateFieldAppearances: false });
   return { pdfBytes: filledPdfBytes, formName, isStockholm, arende };

@@ -17,7 +17,6 @@ import {
 import { sendMail, isValidEmail } from "./mail.js";
 import {
   buildArendePdf,
-  dropFirstPage,
   mergePdfs,
   isStockholmKyrkogard,
 } from "./Helpers/buildArendePdf.js";
@@ -1237,13 +1236,10 @@ app.post(
         return res.status(400).json({ error: "Meddelandetext saknas" });
       }
 
-      let { pdfBytes, isStockholm } = await buildArendePdf(db, arendeId, {
+      const { pdfBytes } = await buildArendePdf(db, arendeId, {
         includeComments: Boolean(includeComments),
+        dropCoverPage: isStockholmKyrkogard(arende.kyrkogard),
       });
-
-      if (isStockholm || isStockholmKyrkogard(arende.kyrkogard)) {
-        pdfBytes = await dropFirstPage(pdfBytes);
-      }
 
       const skissObj = await r2.send(
         new GetObjectCommand({
