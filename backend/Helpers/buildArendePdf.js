@@ -43,6 +43,34 @@ function checkIfPresent(form, name) {
   }
 }
 
+function parseStenAttr(row) {
+  return typeof row.attr === "string" ? JSON.parse(row.attr || "{}") : row.attr || {};
+}
+
+function isSockelSten(attr) {
+  return String(attr?.modell || "").trim().toLowerCase() === "sockel";
+}
+
+/** Prefer non-empty stone value; otherwise fall back to ticket value. */
+function pickBearbetning(stoneVal, ticketVal) {
+  const fromStone = stoneVal != null ? String(stoneVal).trim() : "";
+  if (fromStone) return fromStone;
+  return ticketVal ?? "";
+}
+
+/** Main (non-sockel) stenObjekt linked to the ärende, if any. */
+async function getMainStenAttr(db, arendeId) {
+  const rows = await db.all("SELECT id, attr FROM stenObjekt");
+  const linked = rows
+    .map((row) => ({ id: row.id, attr: parseStenAttr(row) }))
+    .filter(
+      (s) =>
+        Number(s.attr.arendeID) === Number(arendeId) && !isSockelSten(s.attr)
+    )
+    .sort((a, b) => Number(a.id) - Number(b.id));
+  return linked[0]?.attr ?? null;
+}
+
 /**
  * Fill the ärende PDF template.
  * @returns {{ pdfBytes: Uint8Array, formName: string, isStockholm: boolean }}
@@ -63,6 +91,11 @@ export async function buildArendePdf(db, arendeId, { asType, includeComments = t
     err.status = 404;
     throw err;
   }
+
+  const mainStenAttr = await getMainStenAttr(db, arendeId);
+  const framsida = pickBearbetning(mainStenAttr?.framsida, arende.framsida);
+  const kanter = pickBearbetning(mainStenAttr?.kanter, arende.kanter);
+  const baksida = pickBearbetning(mainStenAttr?.baksida, "");
 
   const asTypeRaw = asType;
   const effectiveIsNySten =
@@ -112,8 +145,8 @@ export async function buildArendePdf(db, arendeId, { asType, includeComments = t
     setTextIfPresent(form, "Dekor", arende.dekor || "");
     setTextIfPresent(form, "Ev_Antal_Platser_For_Ytterligare_Namn", arende.platsForFlerNamn || "");
     setTextIfPresent(form, "Minnesord", arende.minnesord || "");
-    setTextIfPresent(form, "Framsida", arende.framsida || "");
-    setTextIfPresent(form, "Kanter", arende.kanter || "");
+    setTextIfPresent(form, "Framsida", framsida);
+    setTextIfPresent(form, "Kanter", kanter);
     setTextIfPresent(form, "Telefon", arende.tel || "");
     setTextIfPresent(form, "Epost", arende.email || "");
     setTextIfPresent(form, "Kyrkogard", arende.kyrkogard || "");
@@ -141,7 +174,7 @@ export async function buildArendePdf(db, arendeId, { asType, includeComments = t
     if (formName === "form_sthlm_new1.pdf") {
       setTextIfPresent(form, "Postnummer och postadress", `${arende.postnummer} ${arende.ort}`);
       setTextIfPresent(form, "Gravanordningens beskaffenhet", `${arende.staende === 1 ? "Stående" : ""}`);
-      setTextIfPresent(form, "Kanter_och_baksida", `Sidor: ${arende.kanter} Baksida: ${arende.framsida}`);
+      setTextIfPresent(form, "Kanter_och_baksida", `Sidor: ${kanter} Baksida: ${baksida}`);
       setTextIfPresent(
         form,
         "Typsnitt m.m",

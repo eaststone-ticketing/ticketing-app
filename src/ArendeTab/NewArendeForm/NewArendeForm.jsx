@@ -795,7 +795,7 @@ const onSubmit = async (data) => {
             <select
               className = "select staende-select"
               name="stande"
-              {...register('staende')}>
+              {...register('staende', { required: needsStenObjekt })}>
               <option value="">Stående/Liggande</option>
               <option value = {1}>Stående</option>
               <option value = {0}>Liggande</option>
