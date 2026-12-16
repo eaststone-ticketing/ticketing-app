@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import UserSettingsTab from './UserSettingsTab.jsx'
 import PriceSettingsTab from './PriceSettingsTab.jsx'
 import ArendeTyperSettingsTab from './ArendeTyperSettingsTab.jsx'
+import TillbehorSettingsTab from './TillbehorSettingsTab.jsx'
 import './SettingsOverlay.css'
 
 const ADMIN_SETTINGS_USERS = new Set(['felix', 'lotten', 'ian'])
@@ -20,6 +21,7 @@ export default function SettingsOverlay({
     const list = [{ id: 'user', label: 'Användarinställningar' }]
     if (canEditAdminSettings) {
       list.push({ id: 'arendetyper', label: 'Ärendetyper' })
+      list.push({ id: 'tillbehor', label: 'Tillbehör' })
       list.push({ id: 'price', label: 'Priser' })
     }
     return list
@@ -71,6 +73,9 @@ export default function SettingsOverlay({
         )}
         {activeTab === 'arendetyper' && canEditAdminSettings && (
           <ArendeTyperSettingsTab onCancel={onClose} />
+        )}
+        {activeTab === 'tillbehor' && canEditAdminSettings && (
+          <TillbehorSettingsTab onCancel={onClose} />
         )}
         {activeTab === 'price' && canEditAdminSettings && (
           <PriceSettingsTab onCancel={onClose} />

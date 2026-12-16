@@ -539,6 +539,27 @@ export async function addBild(bild) {
   }
 }
 
+export async function updateBild(id, data) {
+  const res = await fetch(`${API_URL}/bilder/${id}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${await getToken()}`,
+    },
+    credentials: "include",
+    body: JSON.stringify(data),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to update bild: ${res.status} ${res.statusText}`);
+  }
+  const newToken = res.headers.get("Authorization");
+  if (newToken && newToken.startsWith("Bearer ")) {
+    localStorage.setItem("user", JSON.stringify({ token: newToken.split(" ")[1] }));
+  }
+  return res.json();
+}
+
 export async function updateGodkannande(id,data) {
     const res = await fetch(`${API_URL}/godkannanden/${id}`, {
     method: "PUT",
@@ -584,6 +605,24 @@ export async function updateArende(id, data) {
         localStorage.setItem('user', JSON.stringify({ token: newToken.split(" ")[1] }));
     }
   return res.json();
+}
+
+export async function sendSigningEmail(arendeId, { includeComments, subject, body, skissBildId }) {
+  const res = await fetch(`${API_URL}/arenden/${arendeId}/send-signing`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${await getToken()}`,
+    },
+    credentials: "include",
+    body: JSON.stringify({ includeComments, subject, body, skissBildId }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Send failed: ${res.status}`);
+  }
+  return data;
 }
 
 export async function updateKund(id, data) {
@@ -749,6 +788,87 @@ export async function removeStenObjekt(id) {
 
   if (!res.ok) {
     throw new Error(`Failed to delete stenObjekt: ${res.status} ${res.statusText}`);
+  }
+  const newToken = res.headers.get("Authorization");
+  if (newToken && newToken.startsWith("Bearer ")) {
+    localStorage.setItem("user", JSON.stringify({ token: newToken.split(" ")[1] }));
+  }
+  return res.json();
+}
+
+export async function getTillbehor() {
+  const res = await fetch(`${API_URL}/tillbehor`, {
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${await getToken()}`,
+    },
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to fetch tillbehor: ${res.status} ${res.statusText}`);
+  }
+  const newToken = res.headers.get("Authorization");
+  if (newToken && newToken.startsWith("Bearer ")) {
+    localStorage.setItem("user", JSON.stringify({ token: newToken.split(" ")[1] }));
+  }
+  return res.json();
+}
+
+export async function addTillbehor(tillbehor) {
+  const res = await fetch(`${API_URL}/tillbehor`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${await getToken()}`,
+    },
+    credentials: "include",
+    body: JSON.stringify(tillbehor),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to add tillbehor: ${res.status} ${res.statusText}`);
+  }
+  const newToken = res.headers.get("Authorization");
+  if (newToken && newToken.startsWith("Bearer ")) {
+    localStorage.setItem("user", JSON.stringify({ token: newToken.split(" ")[1] }));
+  }
+  return res.json();
+}
+
+export async function updateTillbehor(id, data) {
+  const res = await fetch(`${API_URL}/tillbehor/${id}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${await getToken()}`,
+    },
+    credentials: "include",
+    body: JSON.stringify(data),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to update tillbehor: ${res.status} ${res.statusText}`);
+  }
+  const newToken = res.headers.get("Authorization");
+  if (newToken && newToken.startsWith("Bearer ")) {
+    localStorage.setItem("user", JSON.stringify({ token: newToken.split(" ")[1] }));
+  }
+  return res.json();
+}
+
+export async function removeTillbehor(id) {
+  const res = await fetch(`${API_URL}/tillbehor/${id}`, {
+    method: "DELETE",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${await getToken()}`,
+    },
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to delete tillbehor: ${res.status} ${res.statusText}`);
   }
   const newToken = res.headers.get("Authorization");
   if (newToken && newToken.startsWith("Bearer ")) {

@@ -151,6 +151,7 @@ export default function MobileDetailView({ arende, setActiveArende, setArenden }
   async function submitJobbForm(e) {
     e.preventDefault()
     const finishedType = jobbFormType
+    const finishedTypeLabel = labelFor(finishedType)
     const formSnapshot = { ...jobbForm }
     const arendeSnapshot = arende
     const types = getTypes(arendeSnapshot.arendeTyp)
@@ -159,7 +160,7 @@ export default function MobileDetailView({ arende, setActiveArende, setArenden }
       Object.values(dependentMap).includes(finishedType) &&
       types.some(type => dependentMap[type] === finishedType)
     ) {
-      window.alert(`Ta bort eller slutför beroende typer (t.ex. Omslipning) innan du slutför ${finishedType}.`)
+      window.alert(`Ta bort eller slutför beroende typer (t.ex. Omslipning) innan du slutför ${finishedTypeLabel}.`)
       return
     }
 
@@ -195,7 +196,7 @@ export default function MobileDetailView({ arende, setActiveArende, setArenden }
     try {
       await laggTillTrace(
         types.length > 1
-          ? `markerade ${finishedType} som utfört.`
+          ? `markerade ${finishedTypeLabel} som utfört.`
           : "ändrade status till Stängt",
         arendeSnapshot
       )
@@ -204,7 +205,7 @@ export default function MobileDetailView({ arende, setActiveArende, setArenden }
     }
 
     try {
-      await addFinishComment(formSnapshot, arendeSnapshot, finishedType)
+      await addFinishComment(formSnapshot, arendeSnapshot, finishedTypeLabel)
       const data = await getKommentarer()
       setKommentarer(data)
     } catch (err) {
@@ -319,7 +320,7 @@ export default function MobileDetailView({ arende, setActiveArende, setArenden }
           onClick={(e) => e.stopPropagation()}
           onSubmit={submitJobbForm}
         >
-          <h3>Markera jobb som utfört: {jobbFormType}</h3>
+          <h3>Markera jobb som utfört: {labelFor(jobbFormType)}</h3>
           <label>
             Vem utförde jobbet?
             <input

@@ -43,6 +43,8 @@ export default function StenCard({
   setActiveArende,
   selected = false,
   onToggleSelected,
+  hideTicket = false,
+  hideSelect = false,
 }) {
   const [showMore, setShowMore] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -57,7 +59,7 @@ export default function StenCard({
     breddCm != null && hojdCm != null && djupCm != null
       ? `${breddCm}x${hojdCm}x${djupCm}cm`
       : '—'
-  const canLinkTicket = Boolean(arende && setActiveTab && setActiveArende)
+  const canLinkTicket = Boolean(!hideTicket && arende && setActiveTab && setActiveArende)
 
   const detailRows = [
     { label: 'Status', value: attr.status },
@@ -93,6 +95,7 @@ export default function StenCard({
     <div
       className={[
         'sten-list-row',
+        hideTicket || hideSelect ? 'sten-list-row-compact' : '',
         showMore ? 'sten-list-row-expanded' : '',
         selected ? 'sten-list-row-selected' : '',
       ].filter(Boolean).join(' ')}
@@ -100,48 +103,52 @@ export default function StenCard({
       <span className="sten-list-row-primary">{attr.modell || '—'}</span>
       <span>{attr.material || '—'}</span>
       <span className="sten-list-row-measurements">{measurements}</span>
-      <span
-        className={canLinkTicket ? 'sten-list-row-ticket trace-arende' : 'sten-list-row-ticket'}
-        onClick={handleTicketClick}
-        role={canLinkTicket ? 'link' : undefined}
-        tabIndex={canLinkTicket ? 0 : undefined}
-        onKeyDown={(e) => {
-          if (!canLinkTicket) return
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            handleTicketClick(e)
-          }
-        }}
-      >
-        <span className="sten-list-row-ticket-label">
-          {arende ? `#${arende.id} ${arende.avlidenNamn || ''}`.trim() : '—'}
+      {!hideTicket && (
+        <span
+          className={canLinkTicket ? 'sten-list-row-ticket trace-arende' : 'sten-list-row-ticket'}
+          onClick={handleTicketClick}
+          role={canLinkTicket ? 'link' : undefined}
+          tabIndex={canLinkTicket ? 0 : undefined}
+          onKeyDown={(e) => {
+            if (!canLinkTicket) return
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              handleTicketClick(e)
+            }
+          }}
+        >
+          <span className="sten-list-row-ticket-label">
+            {arende ? `#${arende.id} ${arende.avlidenNamn || ''}`.trim() : '—'}
+          </span>
+          {arende && (
+            <div className="sten-list-row-ticket-popover" role="tooltip">
+              <div>
+                <span className="sten-list-row-ticket-popover-label">Kyrkogård</span>
+                {arende.kyrkogard || '—'}
+              </div>
+              <div>
+                <span className="sten-list-row-ticket-popover-label">Kvarter</span>
+                {arende.kvarter || '—'}
+              </div>
+              <div>
+                <span className="sten-list-row-ticket-popover-label">Gravnummer</span>
+                {arende.gravnummer || '—'}
+              </div>
+            </div>
+          )}
         </span>
-        {arende && (
-          <div className="sten-list-row-ticket-popover" role="tooltip">
-            <div>
-              <span className="sten-list-row-ticket-popover-label">Kyrkogård</span>
-              {arende.kyrkogard || '—'}
-            </div>
-            <div>
-              <span className="sten-list-row-ticket-popover-label">Kvarter</span>
-              {arende.kvarter || '—'}
-            </div>
-            <div>
-              <span className="sten-list-row-ticket-popover-label">Gravnummer</span>
-              {arende.gravnummer || '—'}
-            </div>
-          </div>
-        )}
-      </span>
-      <span className="sten-list-row-check-cell">
-        <input
-          type="checkbox"
-          checked={selected}
-          onChange={() => onToggleSelected?.(sten.id)}
-          onClick={(e) => e.stopPropagation()}
-          aria-label={`Markera sten ${sten.id}`}
-        />
-      </span>
+      )}
+      {!hideSelect && (
+        <span className="sten-list-row-check-cell">
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggleSelected?.(sten.id)}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Markera sten ${sten.id}`}
+          />
+        </span>
+      )}
       <div className="sten-list-row-actions-cell">
         {!isArkiverad && (
           <button

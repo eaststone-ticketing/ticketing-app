@@ -8,14 +8,15 @@
     border-radius:15px;
 }
 
-.skapa-komponent-innehall select {
+/* Legacy selects only — TillbehorForm owns its own control styles */
+.skapa-komponent-innehall > select {
     width: 200px;
     margin-right: 50px;
     margin-top: 15px;
-    max-height:30px;
-    background: var(--element);
-    border: 3px solid var(--element-dark);
-    border-radius: 15px;
+    height: 1.85rem;
+    background: var(--surface);
+    border: 2px solid var(--element-dark);
+    border-radius: 10px;
     font-family: inherit;
     margin-bottom: 10px;
 }
@@ -42,13 +43,16 @@
         linear-gradient(to left, var(--element-dark), var(--element));
     padding: 10px;
     width: 840px;
-    height:445px;
+    min-height:445px;
+    height: auto;
     border-radius:15px;
+    box-sizing: border-box;
 }
 
 .skapa-komponent-innehall{
     display:flex;
     flex-direction: column;
+    overflow: visible;
 }
 
 .skapa-komponent-innehall button{
@@ -57,4 +61,10 @@
 
 .buttons button{
     margin-right: 6px;
+}
+
+.tillbehor-empty {
+    opacity: 0.75;
+    font-size: 0.9rem;
+    padding: 0.5rem 0.25rem;
 }

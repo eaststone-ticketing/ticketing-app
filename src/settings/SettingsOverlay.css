@@ -262,3 +262,116 @@
   height: 1.85rem;
   cursor: pointer;
 }
+
+.settings-tillbehor-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.settings-tillbehor-price {
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.settings-tillbehor-form {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.settings-tillbehor-vals {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.settings-tillbehor-vals-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.settings-tillbehor-vals-header button {
+  font-family: inherit;
+  font-size: 0.8rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid var(--element-darker);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.settings-tillbehor-val-card {
+  border: 1px solid var(--element-darker);
+  border-radius: 8px;
+  padding: 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  background: var(--surface);
+}
+
+.settings-tillbehor-val-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.settings-tillbehor-val-toolbar .settings-field-row {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.settings-tillbehor-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.settings-tillbehor-option-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.settings-tillbehor-option-row input[type="text"],
+.settings-tillbehor-option-row input[type="number"] {
+  font-family: inherit;
+  font-size: 0.85rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--element-darker);
+  border-radius: 6px;
+  padding: 0.2rem 0.45rem;
+  height: 1.65rem;
+  box-sizing: border-box;
+}
+
+.settings-tillbehor-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.settings-tillbehor-delta input {
+  width: 5rem;
+}
+
+.settings-tillbehor-option-row > button,
+.settings-tillbehor-val-card > button {
+  font-family: inherit;
+  font-size: 0.8rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid var(--element-darker);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  width: fit-content;
+}

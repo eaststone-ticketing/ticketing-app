@@ -77,7 +77,7 @@ export function kostnadLinesToArtiklar(lines) {
       key = ARTIKEL_STENMATERIAL
     }
 
-    artiklar[key] = line.amount
+    artiklar[key] = (artiklar[key] || 0) + line.amount
   }
   return artiklar
 }

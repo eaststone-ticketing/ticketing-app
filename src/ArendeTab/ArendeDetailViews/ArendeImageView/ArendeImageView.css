@@ -1,3 +1,31 @@
+.arende-image-view{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.arende-image-view-panel{
+    background: var(--element);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem 1.5rem;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.25rem;
+    width: fit-content;
+    max-width: 100%;
+}
+
+.galleri-layout{
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+}
+
 .galleri{
     display:flex;
     align-items: center;
@@ -35,4 +63,79 @@
     background: white;
     padding: 0.8rem;
     box-sizing: border-box;
+}
+
+.bild-kommentarer{
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+    width: 300px;
+    max-width: 300px;
+    text-align: left;
+}
+
+.bild-kommentarer-scroll{
+    max-height: 200px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border: 1px solid var(--element-dark);
+    border-radius: 8px;
+    padding: 0.5rem;
+    background: var(--surface, #fff);
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.82rem;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.bild-kommentarer-scroll .kommentar-card{
+    margin: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    background: var(--element-dark);
+    border-radius: 6px;
+    padding: 0.35rem 0.45rem;
+}
+
+.bild-kommentarer-scroll .pre{
+    width: auto;
+    max-width: 100%;
+    box-sizing: border-box;
+    font-size: inherit;
+    line-height: 1.05;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border-radius: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.bild-kommentarer-form{
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.bild-kommentarer-form .kommentarsfalt{
+    width: 100%;
+    min-height: 70px;
+    box-sizing: border-box;
+    resize: vertical;
+}
+
+.arende-image-view-upload{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.arende-image-view-upload h3{
+    margin: 0;
 }

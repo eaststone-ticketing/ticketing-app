@@ -57,20 +57,15 @@
   background-color: var(--element-dark);
 }
 
-/* Admin buttons (only visible for felix), sit above the logout button */
-.oversikt-migrate-button,
+/* Admin button (only visible for felix), sits above the logout button */
 .oversikt-backup-button {
+  margin-top: auto;
   background: none;
   border: 1px solid var(--element-darker);
   border-radius: 8px;
   padding: 6px 12px;
 }
 
-.oversikt-migrate-button {
-  margin-top: auto;
-}
-
-.oversikt-migrate-button:hover,
 .oversikt-backup-button:hover {
   background-color: var(--element-dark);
 }

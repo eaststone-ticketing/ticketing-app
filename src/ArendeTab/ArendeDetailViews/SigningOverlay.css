@@ -1,0 +1,71 @@
+.signing-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.signing-overlay-card {
+  width: min(560px, 100%);
+  max-height: 90vh;
+  overflow: auto;
+  background: var(--bg, #fff);
+  color: inherit;
+  border-radius: 12px;
+  padding: 20px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+
+.signing-overlay-card h3 {
+  margin: 0 0 4px;
+}
+
+.signing-overlay-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.95rem;
+}
+
+.signing-overlay-field input[type="text"],
+.signing-overlay-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  font: inherit;
+}
+
+.signing-overlay-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.signing-overlay-skiss-name {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+.signing-overlay-status {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.signing-overlay-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}

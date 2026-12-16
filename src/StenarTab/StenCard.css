@@ -14,6 +14,10 @@
   color: var(--text);
 }
 
+.sten-list-row-compact {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr) 132px;
+}
+
 .sten-list-row > span {
   overflow: hidden;
   text-overflow: ellipsis;

@@ -14,8 +14,19 @@ import './RegistreraStenForm.css'
 const PRIS_KATEGORIER = ['A', 'B', 'C', 'D']
 const SKULPTUR_OPTIONS = ['', 'Liten', 'Stor']
 
-export default function RegistreraStenForm({ setShowForm, setStenar, setArenden, defaultArendeID }) {
+export default function RegistreraStenForm({
+  setShowForm,
+  setStenar,
+  setArenden,
+  setActiveArende,
+  defaultArendeID,
+  lockArendeID = false,
+}) {
   const { priceConfig } = usePriceConfig()
+  const lockedArendeID =
+    lockArendeID && defaultArendeID != null && defaultArendeID !== ''
+      ? Number(defaultArendeID)
+      : null
   const { register, handleSubmit, reset } = useForm({
     defaultValues: {
       material: '',
@@ -51,7 +62,12 @@ export default function RegistreraStenForm({ setShowForm, setStenar, setArenden,
       framsida: data.framsida,
       baksida: data.baksida,
       kanter: data.kanter,
-      arendeID: data.arendeID === '' ? null : Number(data.arendeID),
+      arendeID:
+        lockedArendeID != null
+          ? lockedArendeID
+          : data.arendeID === ''
+            ? null
+            : Number(data.arendeID),
       status: data.status,
     }
 
@@ -79,6 +95,9 @@ export default function RegistreraStenForm({ setShowForm, setStenar, setArenden,
               await updateArende(arende.id, updated)
               setArenden?.((prev) =>
                 (prev || []).map((a) => (a.id === updated.id ? updated : a))
+              )
+              setActiveArende?.((prev) =>
+                prev && Number(prev.id) === Number(updated.id) ? updated : prev
               )
             }
           }
@@ -160,10 +179,12 @@ export default function RegistreraStenForm({ setShowForm, setStenar, setArenden,
           ))}
         </select>
       </label>
-      <label className="registrera-sten-field">
-        Ärende-ID
-        <input type="number" {...register('arendeID')} />
-      </label>
+      {lockedArendeID == null && (
+        <label className="registrera-sten-field">
+          Ärende-ID
+          <input type="number" {...register('arendeID')} />
+        </label>
+      )}
 
       <div className="registrera-sten-checkboxes">
         <label>

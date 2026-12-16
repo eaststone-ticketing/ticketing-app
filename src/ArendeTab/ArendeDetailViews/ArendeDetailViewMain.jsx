@@ -1,6 +1,7 @@
 import {useState, useEffect} from 'react'
 
 import { getKommentarer, addKommentarer, removeKommentarer, getKyrkogardar, getBilder, updateArende } from '../../api.js'
+import SigningOverlay from './SigningOverlay.jsx'
 
 import DownloadPdfButton from '../../PdfDownloadButton.jsx'
 import handleStatusChange from '../../handleStatusChange.js'
@@ -20,6 +21,7 @@ import {
   isGodkannandeChecked,
   getRequiredParties,
   partyLabel,
+  canSendAnsokan,
 } from '../../Helpers/approvalFields.js'
 import deriveStatus from '../../Helpers/deriveStatus.js'
 import FollowUpForm from './FollowUpForm.jsx'
@@ -42,6 +44,7 @@ const [designEdit, setDesignEdit] = useState(false);
 const [arendeDetailState, setArendeDetailState] = useState("oversikt");
 const [arendeBilderCount, setArendeBilderCount] = useState(0);
 const [showFollowUp, setShowFollowUp] = useState(false);
+const [showSigningOverlay, setShowSigningOverlay] = useState(false);
 const { arendeTyper } = useArendeTyper();
 
 const hasNySten = hasType(activeArende.arendeTyp, 'ny-sten');
@@ -230,6 +233,13 @@ return (<div>
         <div className = "arende-detail-main-header-and-edit-button">
         <h2>{activeArende.avlidenNamn}</h2>
         <DownloadPdfButton arende = {activeArende} />
+        {requiredParties.includes('kund') &&
+          !['Stängt', 'raderad', 'LEGACY'].includes(activeArende.status) &&
+          canSendAnsokan(activeArende, 'kund') && (
+          <button type="button" onClick={() => setShowSigningOverlay(true)}>
+            Skicka för signering
+          </button>
+        )}
         {hasType(activeArende.arendeTyp, "nyinskription") && hasType(activeArende.arendeTyp, "omslipning") && (
           <DownloadPdfButton
             arende={activeArende}
@@ -365,7 +375,13 @@ return (<div>
           </div>
           </div>
           </div>}
-        {arendeDetailState === "sten" && <StenView activeArende={activeArende} />}
+        {arendeDetailState === "sten" && (
+          <StenView
+            activeArende={activeArende}
+            setActiveArende={setActiveArende}
+            setArenden={setArenden}
+          />
+        )}
         {arendeDetailState === "artiklar" && (
           <ArtiklarView
             activeArende={activeArende}
@@ -428,7 +444,13 @@ return (<div>
         {arendeDetailState === "bilder" && <div className = "bilder-container"> 
           <ArendeImageView activeArende = {activeArende}/>
           </div>}
-        {arendeDetailState === "bestallningar" && <ArendeComponentPage arende = {activeArende}/>}
+        {arendeDetailState === "bestallningar" && (
+          <ArendeComponentPage
+            arende={activeArende}
+            setActiveArende={setActiveArende}
+            setArenden={setArenden}
+          />
+        )}
         {showFollowUp && (
           <FollowUpForm
             original={activeArende}
@@ -438,6 +460,14 @@ return (<div>
               setShowFollowUp(false);
               setActiveArende(newArende);
             }}
+          />
+        )}
+        {showSigningOverlay && (
+          <SigningOverlay
+            arende={activeArende}
+            setArenden={setArenden}
+            setActiveArende={setActiveArende}
+            onClose={() => setShowSigningOverlay(false)}
           />
         )}
         </div>

@@ -198,6 +198,15 @@
   grid-column: 1 / -1;
 }
 
+.tillbehor-create-section {
+  margin-top: 0.5rem;
+}
+
+.tillbehor-create-section .tillbehor-add-button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
 .use-existing-sten-row {
   grid-column: 1 / -1;
   display: flex;

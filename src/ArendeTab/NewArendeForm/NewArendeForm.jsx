@@ -7,9 +7,12 @@ import {
   addKommentarer,
   addKyrkogard,
   addStenObjekt,
+  addTillbehor,
   getStenObjekt,
   updateStenObjekt,
 } from '../../api.js'
+import TillbehorForm from '../TillbehorForm/TillbehorForm.jsx'
+import '../TillbehorForm/TillbehorForm.css'
 import laggTillTrace from '../../laggTillTrace.jsx'
 import { getToken } from '../../Helpers/auth.js'
 import { cmToMm, mmToCm } from '../../Helpers/stoneUnits.js'
@@ -128,7 +131,10 @@ const [amountOverrides, setAmountOverrides] = useState({})
 const [fargTillagg, setFargTillagg] = useState(null)
 const [ovrigTillagg, setOvrigTillagg] = useState(null)
 const [rabattTillagg, setRabattTillagg] = useState(null)
+const [pendingTillbehor, setPendingTillbehor] = useState([])
+const [showTillbehorForm, setShowTillbehorForm] = useState(false)
 const depKeysRef = useRef({})
+const pendingTillbehorIdRef = useRef(0)
 const { priceConfig } = usePriceConfig()
   const { arendeTyper } = useArendeTyper()
 const fargTillaggOptions = getFargTillaggOptions(priceConfig)
@@ -264,6 +270,14 @@ useEffect(() => {
 
 const kostnadLines = applyAmountOverrides(defaultKostnadLines, amountOverrides)
 
+const tillbehorKostnadLines = pendingTillbehor.map((item) => ({
+  id: item.lineId,
+  label: item.name,
+  amount: Object.prototype.hasOwnProperty.call(amountOverrides, item.lineId)
+    ? amountOverrides[item.lineId]
+    : item.amount,
+}))
+
 const fargTillaggLine = fargTillagg
   ? {
       id: 'farg-tillagg',
@@ -283,6 +297,7 @@ const ovrigTillaggLine = ovrigTillagg
 
 const preRabattLines = [
   ...kostnadLines,
+  ...tillbehorKostnadLines,
   ...(fargTillaggLine ? [fargTillaggLine] : []),
   ...(ovrigTillaggLine ? [ovrigTillaggLine] : []),
 ]
@@ -317,6 +332,13 @@ const kostnadTotal = sumKostnadLines(
 useEffect(() => {
   setValue('pris', typeof kostnadTotal === 'number' ? String(kostnadTotal) : '')
 }, [kostnadTotal, setValue])
+
+useEffect(() => {
+  if (!hasNySten) {
+    setPendingTillbehor([])
+    setShowTillbehorForm(false)
+  }
+}, [hasNySten])
 
 function handleKostnadAmountChange(lineId, amount) {
   setAmountOverrides((prev) => {
@@ -434,7 +456,30 @@ function resetKostnadState() {
   setFargTillagg(null)
   setOvrigTillagg(null)
   setRabattTillagg(null)
+  setPendingTillbehor([])
+  setShowTillbehorForm(false)
   depKeysRef.current = {}
+}
+
+function handleAddPendingTillbehor(attr) {
+  pendingTillbehorIdRef.current += 1
+  const lineId = `tillbehor-${pendingTillbehorIdRef.current}`
+  setPendingTillbehor((prev) => [
+    ...prev,
+    {
+      lineId,
+      tillbehorId: attr.tillbehorId,
+      typ: attr.typ,
+      selections: attr.selections,
+      name: attr.name,
+      amount: attr.amount,
+    },
+  ])
+  setShowTillbehorForm(false)
+}
+
+function handleRemovePendingTillbehor(lineId) {
+  setPendingTillbehor((prev) => prev.filter((item) => item.lineId !== lineId))
 }
 
 // Förhöjd ↔ Relief stay in sync.
@@ -578,6 +623,27 @@ const onSubmit = async (data) => {
           arendeID: newArende.id,
         }),
       })
+    }
+
+    if (submitHasNySten && pendingTillbehor.length > 0) {
+      const amountByLineId = Object.fromEntries(
+        tillbehorKostnadLines.map((line) => [line.id, line.amount])
+      )
+      for (const item of pendingTillbehor) {
+        const amount = Object.prototype.hasOwnProperty.call(amountByLineId, item.lineId)
+          ? amountByLineId[item.lineId]
+          : item.amount
+        await addTillbehor({
+          attr: {
+            arendeID: newArende.id,
+            tillbehorId: item.tillbehorId,
+            typ: item.typ,
+            selections: item.selections,
+            name: item.name,
+            amount: typeof amount === 'number' ? amount : Number(amount) || 0,
+          },
+        })
+      }
     }
 
     setArenden([...arenden, newArende]);
@@ -810,6 +876,45 @@ const onSubmit = async (data) => {
           </div>
         )}
 
+        {hasNySten && (
+          <div className="sten-objekt-full tillbehor-create-section">
+            <h4>Tillbehör</h4>
+            {pendingTillbehor.length > 0 && (
+              <div className="tillbehor-pending-list">
+                {pendingTillbehor.map((item) => (
+                  <div key={item.lineId} className="tillbehor-pending-row">
+                    <span>
+                      {item.name}
+                      {typeof item.amount === 'number' ? ` · ${item.amount} kr` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePendingTillbehor(item.lineId)}
+                    >
+                      Ta bort
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {!showTillbehorForm && (
+              <button
+                type="button"
+                className="tillbehor-add-button"
+                onClick={() => setShowTillbehorForm(true)}
+              >
+                <strong>+ Lägg till nytt tillbehör</strong>
+              </button>
+            )}
+            {showTillbehorForm && (
+              <TillbehorForm
+                onConfirm={handleAddPendingTillbehor}
+                onCancel={() => setShowTillbehorForm(false)}
+              />
+            )}
+          </div>
+        )}
+
         <label className="skapaarende-kommentar-wrap">
           Kommentar
           <textarea className = "skapaarende-kommentar" id = "kommentar" {...register("kommentar", {required: false})}></textarea>
@@ -833,7 +938,7 @@ const onSubmit = async (data) => {
         </div>
       </form>
       <Kostnadspecifikation
-        lines={kostnadLines}
+        lines={[...kostnadLines, ...tillbehorKostnadLines]}
         emptyMessage={
           hasNySten
             ? 'Fyll i stenmått för att se pris.'

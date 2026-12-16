@@ -158,11 +158,13 @@ export default function ArendeCard({
     const arendeSnapshot = arende;
     const types = getTypes(arendeSnapshot.arendeTyp);
 
+    const finishedTypeLabel = labelFor(finishedType);
+
     if (
       Object.values(dependentMap).includes(finishedType) &&
       types.some(type => dependentMap[type] === finishedType)
     ) {
-      window.alert(`Ta bort eller slutför beroende typer (t.ex. Omslipning) innan du slutför ${finishedType}.`);
+      window.alert(`Ta bort eller slutför beroende typer (t.ex. Omslipning) innan du slutför ${finishedTypeLabel}.`);
       return;
     }
 
@@ -205,7 +207,7 @@ export default function ArendeCard({
     try {
       await laggTillTrace(
         types.length > 1
-          ? `markerade ${finishedType} som utfört.`
+          ? `markerade ${finishedTypeLabel} som utfört.`
           : "ändrade status till Stängt",
         arendeSnapshot
       );
@@ -214,7 +216,7 @@ export default function ArendeCard({
     }
 
     try {
-      await addFinishComment(formSnapshot, arendeSnapshot, finishedType);
+      await addFinishComment(formSnapshot, arendeSnapshot, finishedTypeLabel);
     } catch (err) {
       console.error("Kunde inte spara slutkommentar:", err);
     }

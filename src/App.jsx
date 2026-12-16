@@ -4,7 +4,6 @@ import { getKyrkogardar, getArenden, getKunder } from "./api.js";
 import './App.css'
 import ArendeTab from './ArendeTab/ArendeTab.jsx'
 import EmailTab from './EmailTab.jsx'
-import LeveransTab from './LeveransTab/LeveransTab.jsx'
 import KyrkogardTab from './KyrkogardTab/KyrkogardTab.jsx'
 import OversiktTab from './OversiktTab/OversiktTab.jsx'
 import StenarTab from './StenarTab/StenarTab.jsx'
@@ -115,7 +114,7 @@ function App() {
         <div className="tab-content">
           {activeTab === 'Email' && <EmailTab arenden = {arenden} setArenden = {setArenden} kyrkogardar = {kyrkogardar} kunder = {kunder} setKunder = {setKunder} />}
           {activeTab === 'Ärenden' && <ArendeTab arenden = {arenden} setArenden = {setArenden} kyrkogardar = {kyrkogardar} kunder = {kunder} setKunder = {setKunder} activeArende = {activeArende} setActiveArende = {setActiveArende} setActiveTab = {setActiveTab} setKyrkogardToOpen = {setKyrkogardToOpen}/>}
-          {activeTab === 'Leveranser' && <LeveransTab setActiveArende = {setActiveArende} setActiveTab = {setActiveTab}/>}
+          {activeTab === 'Leveranser' && <div>Leveranser</div>}
           {activeTab === 'Stenar' && <StenarTab arenden={arenden} setArenden={setArenden} setActiveTab={setActiveTab} setActiveArende={setActiveArende} />}
           {activeTab === 'Kyrkogårdar' && <KyrkogardTab kyrkogardar = {kyrkogardar} setKyrkogardar = {setKyrkogardar} arenden = {arenden} setActiveTab = {setActiveTab} setActiveArende = {setActiveArende} kyrkogardToOpen = {kyrkogardToOpen} setKyrkogardToOpen = {setKyrkogardToOpen}/>}
           {activeTab === 'Översikt' && <OversiktTab setActiveTab = {setActiveTab} setActiveArende = {setActiveArende} arenden = {arenden}/>}
