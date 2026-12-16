@@ -1198,6 +1198,7 @@ app.post(
       const arendeId = req.params.id;
       const {
         includeComments = false,
+        email: emailRaw,
         subject: subjectRaw,
         body: bodyRaw,
         skissBildId,
@@ -1208,12 +1209,12 @@ app.post(
         return res.status(404).json({ error: "Ärende not found" });
       }
 
-      const customerEmail = (arende.email || "").trim();
+      const customerEmail = (emailRaw || arende.email || "").trim();
       if (!customerEmail) {
-        return res.status(400).json({ error: "Ärendet saknar e-postadress" });
+        return res.status(400).json({ error: "E-postadress saknas" });
       }
       if (!isValidEmail(customerEmail)) {
-        return res.status(400).json({ error: "Ärendets e-postadress är ogiltig" });
+        return res.status(400).json({ error: "E-postadressen är ogiltig" });
       }
 
       if (!skissBildId) {
