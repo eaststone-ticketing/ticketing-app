@@ -607,7 +607,7 @@ export async function updateArende(id, data) {
   return res.json();
 }
 
-export async function sendSigningEmail(arendeId, { includeComments, subject, body, skissBildId }) {
+export async function sendSigningEmail(arendeId, { includeComments, email, subject, body, skissBildId }) {
   const res = await fetch(`${API_URL}/arenden/${arendeId}/send-signing`, {
     method: "POST",
     headers: {
@@ -615,7 +615,7 @@ export async function sendSigningEmail(arendeId, { includeComments, subject, bod
       Authorization: `Bearer ${await getToken()}`,
     },
     credentials: "include",
-    body: JSON.stringify({ includeComments, subject, body, skissBildId }),
+    body: JSON.stringify({ includeComments, email, subject, body, skissBildId }),
   });
 
   const data = await res.json().catch(() => ({}));

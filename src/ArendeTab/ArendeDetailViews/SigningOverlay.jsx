@@ -17,6 +17,7 @@ import { useArendeTyper } from '../../Helpers/ArendeTyperContext.jsx'
 import './SigningOverlay.css'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://192.168.8.171:5000'
+const SIGNING_EMAIL_SUFFIX = '.sign.esms.nu'
 
 function defaultSubject(arende) {
   return `Signering ansökan - ${arende.avlidenNamn || ''} - ${arende.kyrkogard || ''}`
@@ -43,6 +44,7 @@ export default function SigningOverlay({
 }) {
   const { arendeTyper } = useArendeTyper()
   const [includeComments, setIncludeComments] = useState(false)
+  const [email, setEmail] = useState(() => (arende.email || '').trim())
   const [subject, setSubject] = useState(() => defaultSubject(arende))
   const [body, setBody] = useState(() => defaultBody(arende))
   const [skissBild, setSkissBild] = useState(null)
@@ -125,6 +127,10 @@ export default function SigningOverlay({
       window.alert('Ladda upp en skiss (PDF) innan du skickar')
       return
     }
+    if (!email.trim()) {
+      window.alert('E-postadress krävs')
+      return
+    }
     if (!subject.trim() || !body.trim()) {
       window.alert('Ämne och meddelande krävs')
       return
@@ -135,6 +141,7 @@ export default function SigningOverlay({
     try {
       const result = await sendSigningEmail(arende.id, {
         includeComments,
+        email: email.trim(),
         subject: subject.trim(),
         body: body.trim(),
         skissBildId: skissBild.id,
@@ -186,6 +193,27 @@ export default function SigningOverlay({
             disabled={sending}
           />
           Inkludera kommentarer
+        </label>
+
+        <label className="signing-overlay-field">
+          Mottagare
+          <div className="signing-overlay-email-row">
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={sending}
+              placeholder="namn@exempel.se"
+              autoComplete="email"
+              aria-describedby="signing-email-suffix"
+            />
+            <span
+              id="signing-email-suffix"
+              className="signing-overlay-email-suffix"
+            >
+              {SIGNING_EMAIL_SUFFIX}
+            </span>
+          </div>
         </label>
 
         <label className="signing-overlay-field">

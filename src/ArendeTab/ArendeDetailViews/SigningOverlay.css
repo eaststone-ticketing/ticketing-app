@@ -37,6 +37,7 @@
 }
 
 .signing-overlay-field input[type="text"],
+.signing-overlay-field input[type="email"],
 .signing-overlay-field textarea {
   width: 100%;
   box-sizing: border-box;
@@ -44,6 +45,36 @@
   border-radius: 6px;
   border: 1px solid #ccc;
   font: inherit;
+}
+
+.signing-overlay-email-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+}
+
+.signing-overlay-email-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right: none;
+}
+
+.signing-overlay-email-suffix {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid #ccc;
+  border-top-right-radius: 6px;
+  border-bottom-right-radius: 6px;
+  background: #f3f3f3;
+  color: #555;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  user-select: none;
 }
 
 .signing-overlay-checkbox {
