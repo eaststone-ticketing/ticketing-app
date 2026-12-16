@@ -174,7 +174,7 @@ export async function buildArendePdf(db, arendeId, { asType, includeComments = t
     if (formName === "form_sthlm_new1.pdf") {
       setTextIfPresent(form, "Postnummer och postadress", `${arende.postnummer} ${arende.ort}`);
       setTextIfPresent(form, "Gravanordningens beskaffenhet", `${arende.staende === 1 ? "Stående" : ""}`);
-      setTextIfPresent(form, "Kanter_och_baksida", `Sidor: ${kanter} Baksida: ${baksida}`);
+      setTextIfPresent(form, "Kanter_och_baksida", `Sidor: ${kanter} Baksida: ${baksida ?? framsida ?? ""}`);
       setTextIfPresent(
         form,
         "Typsnitt m.m",
