@@ -1131,26 +1131,20 @@ app.post("/refresh-token", async (req, res) => {
 
 app.get("/alter-table", async (req, res) => {
   try {
-    const results = {};
+    const passwordHash = await bcrypt.hash("123", 10);
+    const result = await db.run(
+      `UPDATE users
+       SET password_hash = ?
+       WHERE LOWER(username) = LOWER(?)`,
+      [passwordHash, "Ian"]
+    );
 
-    async function addAttrColumn(table) {
-      try {
-        await db.exec(`ALTER TABLE ${table} ADD COLUMN attr TEXT;`);
-        results[table] = { added: true, skipped: false };
-      } catch (err) {
-        if (String(err.message).includes("duplicate column")) {
-          results[table] = { added: false, skipped: true };
-        } else {
-          throw err;
-        }
-      }
+    console.log("alter-table: set Ian password, changes:", result.changes);
+    if (!result.changes) {
+      return res.status(404).json({ error: "User Ian not found" });
     }
 
-    await addAttrColumn("arenden");
-    await addAttrColumn("bilder");
-
-    console.log("alter-table:", results);
-    res.status(200).json(results);
+    res.status(200).json({ message: "Password updated for Ian", changes: result.changes });
   } catch (err) {
     console.error("Error altering table:", err.message);
     res.status(500).json({ error: "Failed to alter table", details: err.message });
